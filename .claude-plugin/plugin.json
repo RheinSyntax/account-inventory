@@ -1,0 +1,13 @@
+{
+  "name": "account-inventory",
+  "description": "Keeps a running inventory of every account, API and service your projects use: where you signed up, what it costs, which services have access to each other, with commands to import existing repositories and to remove things cleanly. Never stores secrets.",
+  "version": "0.1.0",
+  "author": {
+    "name": "RheinSyntax",
+    "url": "https://github.com/RheinSyntax"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/RheinSyntax/account-inventory",
+  "repository": "https://github.com/RheinSyntax/account-inventory",
+  "keywords": ["accounts", "inventory", "api-keys", "costs", "saas", "access-review", "skill"]
+}

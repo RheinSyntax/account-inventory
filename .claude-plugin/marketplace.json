@@ -1,0 +1,15 @@
+{
+  "name": "account-inventory",
+  "description": "A skill that keeps a running inventory of the accounts, APIs and services your projects use.",
+  "owner": {
+    "name": "RheinSyntax",
+    "url": "https://github.com/RheinSyntax"
+  },
+  "plugins": [
+    {
+      "name": "account-inventory",
+      "source": "./",
+      "description": "Keeps a running inventory of every account, API and service your projects use: where you signed up, what it costs, which services have access to each other, with commands to import existing repositories and to remove things cleanly. Never stores secrets."
+    }
+  ]
+}

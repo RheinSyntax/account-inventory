@@ -1,0 +1,2574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account inventory</title>
+<style>
+:root {
+  --paper: #f3f5f8;
+  --surface: #ffffff;
+  --soft: #edf0f4;
+  --ink: #16202c;
+  --muted: #5b6878;
+  --line: #dce2e9;
+  --access: #3d4958;
+  --accent: #2563eb;
+  --warn: #b45309;
+  --warn-bg: #fdf1dd;
+  --gone: #a3acb7;
+  --shadow: 0 1px 2px rgba(22, 32, 44, 0.06);
+  --use-mix: 100%;
+  --font: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f141a;
+    --surface: #19212b;
+    --soft: #242f3b;
+    --ink: #e8edf3;
+    --muted: #98a5b5;
+    --line: #2b3643;
+    --access: #b7c2cf;
+    --accent: #8ab0ff;
+    --warn: #f0a850;
+    --warn-bg: #3b2a10;
+    --gone: #5d6977;
+    --shadow: none;
+    --use-mix: 62%;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0f141a;
+  --surface: #19212b;
+  --soft: #242f3b;
+  --ink: #e8edf3;
+  --muted: #98a5b5;
+  --line: #2b3643;
+  --access: #b7c2cf;
+  --accent: #8ab0ff;
+  --warn: #f0a850;
+  --warn-bg: #3b2a10;
+  --gone: #5d6977;
+  --shadow: none;
+  --use-mix: 62%;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--font); }
+a { color: var(--accent); }
+code { font: 0.88em var(--mono); background: var(--soft); border-radius: 4px; padding: 1px 5px; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.app {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding-block: 28px 56px;
+  padding-left: max(24px, env(safe-area-inset-left, 0px));
+  padding-right: max(24px, env(safe-area-inset-right, 0px));
+}
+
+/* Header */
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.top h1 { margin: 0; font-size: 25px; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em; }
+.top p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.top .note { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: var(--soft); color: var(--ink); max-width: 70ch; }
+.top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--muted); cursor: pointer; }
+.btn {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 14px;
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--muted); }
+.btn-primary { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.lang {
+  padding: 7px 28px 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a96a5' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.lang:hover { border-color: var(--muted); }
+
+/* Summary */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 22px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.summary > div { min-width: 0; padding: 16px 20px; border-left: 1px solid var(--line); }
+.summary > div:first-child { border-left: 0; }
+.summary dt { font-size: 13.5px; color: var(--muted); }
+.summary dd { margin: 2px 0 0; font-size: 24px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
+.summary dd small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+.summary .is-warn dd { color: var(--warn); }
+
+/* Workspace: diagram + panel */
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 28px; align-items: start; }
+.board { overflow-x: auto; padding-bottom: 4px; }
+.canvas { position: relative; min-width: 340px; }
+.canvas svg { position: absolute; inset: 0; z-index: 1; }
+.col-title { position: absolute; top: 18px; z-index: 2; font-size: 13.5px; color: var(--muted); }
+
+.node {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 11px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.15s, border-color 0.15s;
+}
+.node:hover { border-color: var(--muted); }
+.node-project {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 16px;
+  border-color: var(--pc);
+  background: var(--pc);
+  color: #fff;
+}
+.node-project:hover { border-color: var(--pc); }
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--soft);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.node-name, .node-sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node-name { font-weight: 600; }
+.node-sub { font-size: 13px; color: var(--muted); }
+.node-project .node-sub { color: rgba(255, 255, 255, 0.82); }
+.node-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.node-cost { font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.node-cost.is-unknown { color: var(--warn); }
+.node.is-removed { border-style: dashed; background: transparent; box-shadow: none; color: var(--gone); }
+.node.is-removed .node-name { text-decoration: line-through; }
+.node.is-removed .avatar { background: transparent; border: 1px dashed var(--gone); }
+.node.is-selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+.canvas.is-compact .node { grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; padding: 0 10px; border-radius: 10px; }
+.canvas.is-compact .avatar, .canvas.is-compact .node-cost, .canvas.is-compact .edge-tag { display: none; }
+.canvas.is-compact .node-name { font-size: 14px; }
+.canvas.is-compact .node-sub { font-size: 12px; }
+
+/* A server: a header like an account, then one row per app and URL it serves. */
+.node-server { display: block; padding: 0; overflow: hidden; }
+.server-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  height: var(--head);
+  padding: 0 14px 0 12px;
+}
+.server-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--soft); }
+.server-icon svg { position: static; fill: none; stroke: var(--muted); stroke-width: 1.3; }
+.server-icon circle { fill: var(--muted); stroke: none; }
+.apps { display: block; padding-bottom: 5px; }
+.srv-app {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: var(--app);
+  padding: 0 14px 0 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.app-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--pc); margin-left: 10px; }
+.srv-app.is-infra .app-dot { background: transparent; border: 1.5px solid var(--gone); }
+.app-url { flex: 0 1 auto; min-width: 0; max-width: 64%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.app-name { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; color: var(--muted); }
+.srv-app.is-removed { color: var(--gone); }
+.srv-app.is-removed .app-url { text-decoration: line-through; }
+.srv-app.is-removed .app-dot { background: transparent; border: 1px dashed var(--gone); }
+.node-server.is-removed .server-icon { background: transparent; border: 1px dashed var(--gone); }
+.canvas.is-compact .node-server { padding: 0; }
+.canvas.is-compact .server-head { grid-template-columns: minmax(0, 1fr) auto; padding: 0 10px; }
+.canvas.is-compact .server-icon, .canvas.is-compact .app-name { display: none; }
+.canvas.is-compact .app-url { max-width: none; }
+.canvas.is-compact .srv-app { gap: 6px; padding: 0 10px; font-size: 12px; }
+.canvas.is-compact .app-dot { margin-left: 0; }
+.tree { fill: none; stroke: var(--gone); stroke-width: 1.5; transition: opacity 0.15s; }
+.tree.is-removed { stroke-dasharray: 3 4; }
+.canvas.is-focusing .tree:not(.is-hot) { opacity: 0.15; }
+
+.chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.edge { transition: opacity 0.15s; }
+.edge .line { fill: none; stroke: var(--pc); stroke-width: 2; stroke-linecap: round; opacity: 0.6; }
+.edge.use .line { stroke: color-mix(in srgb, var(--pc) var(--use-mix), #fff); }
+.edge .hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: none; }
+.edge.conn { cursor: pointer; }
+.edge.conn .hit { pointer-events: stroke; }
+.edge.conn .line { stroke: var(--access); stroke-width: 1.5; opacity: 1; }
+.edge.conn.is-broad .line { stroke: var(--warn); }
+.edge.is-removed .line { stroke: var(--gone); stroke-dasharray: 4 5; opacity: 1; }
+.arrow-access { fill: var(--access); }
+.arrow-warn { fill: var(--warn); }
+.arrow-gone { fill: var(--gone); }
+
+.canvas.is-focusing .node:not(.is-hot) { opacity: 0.3; }
+.canvas.is-focusing .edge:not(.is-hot) { opacity: 0.1; }
+.edge.use.is-hot .line { stroke-width: 2.6; opacity: 1; }
+.edge.conn.is-hot .line { stroke-width: 2.4; }
+
+/* A connection's label appears only while that connection is hovered or selected. */
+.edge-tag { opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+.edge-tag.is-hot { opacity: 1; }
+.edge-tag rect { fill: var(--surface); stroke: var(--access); }
+.edge-tag text { fill: var(--ink); font-size: 12px; font-weight: 500; text-anchor: middle; dominant-baseline: central; }
+.edge-tag.is-broad rect { stroke: var(--warn); }
+.edge-tag.is-broad text { fill: var(--warn); }
+.edge-tag.is-removed rect { stroke: var(--gone); }
+.edge-tag.is-removed text { fill: var(--gone); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 18px 0 0; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { display: inline-block; width: 26px; border-top: 2px solid var(--muted); }
+.legend .l-use { border-top-width: 3px; border-color: var(--accent); opacity: 0.6; }
+.legend .l-conn { border-color: var(--access); }
+.legend .l-broad { border-color: var(--warn); }
+.legend .l-gone { border-color: var(--gone); border-top-style: dashed; }
+
+/* Detail panel */
+.panel {
+  position: sticky;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  margin-top: 14px;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.panel h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin: 0; font-size: 19px; line-height: 1.25; font-weight: 600; }
+.panel h3 { margin: 18px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.panel p { margin: 4px 0 0; }
+.panel .lead { color: var(--muted); font-size: 14px; }
+.panel .hint { margin-top: 10px; color: var(--muted); font-size: 13px; }
+.panel .between { margin-top: 14px; font-size: 14px; color: var(--muted); }
+.swatch { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--pc); }
+.textlink { padding: 0; border: 0; background: none; color: var(--accent); font-size: inherit; text-align: left; cursor: pointer; }
+.back { display: block; margin-bottom: 8px; font-size: 13px; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; margin: 12px 0 0; font-size: 14px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.chip.is-gone { background: var(--soft); color: var(--muted); }
+
+.callout { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--warn-bg); font-size: 14px; }
+.callout strong { display: block; color: var(--warn); font-weight: 600; }
+.callout > span { display: block; }
+.when { font-size: 13px; color: var(--muted); }
+.when span { white-space: nowrap; }
+.when .is-late { color: var(--warn); }
+
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li + li { border-top: 1px solid var(--line); }
+.rows button, .rows .static { display: block; width: 100%; padding: 7px 0; border: 0; background: none; text-align: left; }
+.rows button { cursor: pointer; }
+.rows button:hover .row-title { color: var(--accent); }
+.row-title { display: block; font-weight: 500; }
+.row-title .swatch { margin-right: 7px; vertical-align: 1px; }
+.row-title .sub { font-weight: 400; color: var(--muted); }
+.row-line { display: block; font-size: 13px; color: var(--muted); }
+.row-line.is-warn { color: var(--warn); }
+.none { color: var(--muted); font-size: 14px; }
+
+/* Rows and sections that open on demand */
+details > summary { list-style: none; cursor: pointer; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before {
+  content: "";
+  float: right;
+  width: 7px;
+  height: 7px;
+  margin: 7px 4px 0 10px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+details[open] > summary::before { transform: rotate(-135deg); margin-top: 10px; }
+details.more > summary { padding: 7px 0; }
+details.more > summary:hover .row-title { color: var(--accent); }
+details.more .facts { margin: 0 0 10px; font-size: 13px; }
+
+.teardown { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.teardown > summary { font-weight: 600; }
+.teardown > summary:hover { color: var(--accent); }
+.steps { margin: 10px 0 0; padding-left: 22px; font-size: 14px; }
+.steps li { margin-top: 9px; padding-left: 2px; }
+.steps li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+.step-title { display: block; }
+.steps .where { display: block; font-size: 13px; color: var(--muted); }
+.steps .where.is-warn { color: var(--warn); }
+
+/* Empty state */
+.empty { margin-top: 28px; padding: 80px 24px; border: 1.5px dashed var(--line); border-radius: 12px; text-align: center; }
+.empty h2 { margin: 0; font-size: 21px; font-weight: 600; }
+.empty p { max-width: 46ch; margin: 8px auto 22px; color: var(--muted); }
+.empty .error { color: var(--warn); }
+body.is-dragging .empty { border-color: var(--accent); }
+body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent); }
+
+@media (max-width: 980px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .panel { position: static; max-height: none; margin-top: 0; }
+}
+@media (max-width: 640px) {
+  .app {
+    padding-block: 18px 36px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary > div { padding: 14px 16px; }
+  .summary > div:nth-child(3) { border-left: 0; }
+  .summary > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .node, .edge, .edge-tag, .tree, details > summary::before { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <h1 id="title" data-i18n="appTitle">Account inventory</h1>
+      <p id="meta" data-i18n="tagline">Which accounts exist, what uses them, and what can reach what.</p>
+      <p class="note" id="note" hidden></p>
+    </div>
+    <div class="top-actions">
+      <label class="toggle" id="past-toggle" hidden><input type="checkbox" id="show-past"> <span data-i18n="showPast">Show past entries</span></label>
+      <select class="lang" id="lang" data-i18n-aria="language" aria-label="Language"></select>
+      <select class="lang" id="currency" data-i18n-aria="currency" aria-label="Currency">
+        <option value="USD">$ USD</option>
+        <option value="EUR">€ EUR</option>
+      </select>
+      <button class="btn" id="open-btn" type="button" hidden data-i18n="openFile">Open another file</button>
+      <input type="file" id="file-input" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+    </div>
+  </header>
+
+  <dl class="summary" id="summary" hidden></dl>
+
+  <main class="workspace" id="workspace" hidden>
+    <div class="board" id="board">
+      <div class="canvas" id="canvas" role="group" data-i18n-aria="diagramLabel" aria-label="Diagram of projects, accounts and the connections between them"></div>
+      <p class="legend">
+        <span><i class="l-use"></i><span data-i18n="legendUse">project uses account</span></span>
+        <span><i class="l-conn"></i><span data-i18n="legendConn">has access to</span></span>
+        <span id="legend-broad" hidden><i class="l-broad"></i><span data-i18n="legendBroad">broad access, worth reviewing</span></span>
+        <span id="legend-past" hidden><i class="l-gone"></i><span data-i18n="legendGone">removed</span></span>
+      </p>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </main>
+
+  <section class="empty" id="empty">
+    <h2 data-i18n="emptyTitle">Open your account inventory</h2>
+    <p id="empty-text" data-i18n="emptyText">Drop your ACCOUNTS.md anywhere on this page, or choose the file. It is read in your browser and never uploaded.</p>
+    <button class="btn btn-primary" id="choose-btn" type="button" data-i18n="chooseFile">Choose file</button>
+  </section>
+</div>
+
+<script id="inventory-data" type="application/json">null</script>
+<script>
+(function () {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var NODE_H = 62, GAP = 14, TOP = 50, BOTTOM = 6, PAD = 2, COMPACT = false;
+  var PROJECT_COLORS = ['#2563eb', '#0b7f62', '#c2410c', '#7c3aed', '#be185d', '#0e7490', '#a16207', '#4d5b6b'];
+  var ID = /\b[APCKWS]-\d+\b/;
+  var IDS = /\b[APCKWS]-\d+\b/g;
+
+  var inv = null;
+  var drawn = { edges: [] };
+  var state = { selected: null, hover: null, showPast: false, source: '' };
+
+  function $(sel) { return document.querySelector(sel); }
+
+  // --- Language ------------------------------------------------------------
+  // Labels are translated; what is written in the inventory file is shown as written.
+  // To add a language, copy the "en" block, translate the values and add its name to LANGS.
+
+  var LANGS = { en: 'English', de: 'Deutsch', fr: 'Français', es: 'Español' };
+
+  function count(one, many) {
+    return function (v) { return v.n + ' ' + (v.n === 1 ? one : many); };
+  }
+
+  var STRINGS = {
+    en: {
+      appTitle: 'Account inventory',
+      tagline: 'Which accounts exist, what uses them, and what can reach what.',
+      showPast: 'Show past entries',
+      openFile: 'Open another file',
+      language: 'Language',
+      diagramLabel: 'Diagram of projects, accounts and the connections between them',
+      legendUse: 'project uses account',
+      legendConn: 'has access to',
+      legendBroad: 'broad access, worth reviewing',
+      legendGone: 'removed',
+      emptyTitle: 'Open your account inventory',
+      emptyText: 'Drop your ACCOUNTS.md anywhere on this page, or choose the file. It is read in your browser and never uploaded.',
+      chooseFile: 'Choose file',
+      badFile: 'That file does not look like an account inventory. It needs sections named Accounts, Connections and Projects.',
+      exampleNote: 'This page shows example data with made-up accounts. To see your own inventory, choose your ACCOUNTS.md with “Open another file”. It is read on your device and never uploaded.',
+      lastUpdated: 'Last updated {date}.',
+      source: 'Source: {source}',
+
+      colProjects: 'Projects',
+      colAccounts: 'Accounts',
+      removed: 'removed',
+      costUnknown: 'cost unknown',
+      free: 'free',
+      usageBased: 'usage-based',
+      perMonth: '/month',
+      perYear: '/year',
+      billedAs: 'billed as {amount}',
+      rateNote: 'converted at {rate}',
+      currency: 'Currency',
+      chipPending: 'Pending',
+      chipWaiting: 'Waiting',
+      chipKeyExpiring: 'Key expiring',
+      chipRenewsSoon: 'Renews soon',
+      chipRemoved: 'Removed',
+      chipBroad: 'Broad access',
+
+      sFixed: 'Fixed cost per month',
+      none: 'None',
+      plusExtra: 'plus {list}',
+      nUsage: '{n} usage-based',
+      nUnknown: '{n} unknown',
+      sAccounts: 'Accounts',
+      inProjects: function (v) { return 'in ' + v.n + (v.n === 1 ? ' project' : ' projects'); },
+      nKeys: count('key', 'keys'),
+      sWaiting: 'Waiting on providers',
+      sTodo: 'To do',
+
+      days: count('day', 'days'),
+      daysIn: count('day', 'days'),
+      expiresPassed: 'Expiry date {date} has passed',
+      expiresToday: 'Expires today',
+      expiresIn: 'Expires in {days} ({date})',
+      renewsPassed: 'Renewal or expiry date {date} has passed',
+      renewsToday: 'Renews or expires today',
+      renewsIn: 'Renews or expires in {days} ({date})',
+      broadAccess: 'Broad access: {scope}',
+      keyTitle: '{account} key {name}',
+      theRequest: 'the {account} request',
+
+      overview: 'Overview',
+      overviewLead: 'Select a project, an account or an arrow for details.',
+      backToOverview: 'Back to overview',
+      hWaiting: 'Waiting on providers',
+      hTodo: 'To do',
+      hLook: 'Worth a look',
+      hAccess: 'Who has access to what',
+      nothingOpen: 'Nothing is open.',
+      hUsedIn: 'Used in',
+      hAccounts: 'Accounts',
+      hKeys: 'Keys and tokens',
+      hConnections: 'Connections',
+      hEarlier: 'Earlier requests',
+      since: 'Since {date}',
+      followUp: 'follow up {date}',
+      followUpLate: 'follow up {date} (passed)',
+      waitingOn: 'Waiting on {name}',
+      blocks: 'Blocks:',
+      expiresOn: 'expires {date}',
+      hasAccessTo: ' has access to ',
+      fType: 'Type',
+      fScope: 'Scope',
+      fUsedIn: 'Used in',
+      fEnv: 'Env',
+      fStoredIn: 'Stored in',
+      fCreated: 'Created',
+      fStatus: 'Status',
+      fRenews: 'Renews',
+      fLogin: 'Login saved in',
+      fTerms: 'Terms',
+      fFor: 'For',
+      fRevokeAt: 'Revoke at',
+      fSince: 'Since',
+
+      removeProject: 'Remove this project',
+      removeAccount: 'Remove this account',
+      saves: 'Saves {amount} per month in known fixed costs.',
+      hint: 'For a step-by-step guide, ask Claude “How do I remove {name}?” Once you are done, it marks the entries as removed.',
+      stepRevoke: 'Revoke {from}’s access to {to}{type}',
+      stepNarrow: 'Take {project} out of {from}’s access to {to}{type}',
+      keepConn: 'Keep the connection itself: {names} still needs it.',
+      stepDeleteKey: 'Delete the {account} key {key}',
+      removeEnvFrom: 'Remove {env} from {where} (hosting, CI secrets, local .env).',
+      removeEnvAny: 'Remove {env} wherever it is set (hosting, CI secrets, local .env).',
+      stepCheckKey: 'Check the {account} key {key}',
+      checkKeyNote: 'Also used by {names}. Narrow its scope if it covers {project}.',
+      stepDeleteIn: 'Delete in {account}: {items}',
+      keepAccount: 'Keep the account: {names} still uses it.',
+      stepDns: 'Remove the DNS records for {domain}',
+      inAccount: 'In {account}',
+      stepWithdrawAt: 'Withdraw the request at {account}: {what}',
+      stepWithdraw: 'Withdraw the request: {what}',
+      stepClose: 'Close the {account} account',
+      cancelPlan: 'Cancel the paid plan first: {cost}.',
+      usageCharges: 'Check the last invoice for open usage charges.',
+      checkPlan: 'Check whether a paid plan is still running.',
+      renewsOn: 'Renews or expires {date}.',
+      removeLogin: 'Then remove the saved login ({where}).',
+      stepReplace: 'Replace {account} in {names}',
+      breaksNote: 'These projects stop working without it.',
+
+      colAccountsServers: 'Accounts and servers',
+      hServers: 'Servers',
+      hApps: 'Apps and URLs',
+      hRunsOn: 'Runs on',
+      nServers: count('server', 'servers'),
+      nApps: count('app', 'apps'),
+      internalApp: 'not public',
+      removeServer: 'Remove this server',
+      stepDeleteApp: 'Delete {app} on {server}',
+      stepNarrowApp: 'Take {project} out of {app} on {server}',
+      keepApp: 'Keep the app: {names} still uses it.',
+      stepDnsHost: 'Remove the DNS record for {host}',
+      stepDeleteServer: 'Delete the server {server}',
+      goesWith: 'This also removes {apps}.',
+      stepMoveApp: 'Move or shut down {app}, used by {names}',
+      serverAt: 'Server at {account}',
+      st_active: 'active', st_pending: 'pending', st_removed: 'removed', st_revoked: 'revoked',
+      st_expired: 'expired', st_deleted: 'deleted', st_waiting: 'waiting', st_resolved: 'resolved'
+    },
+
+    de: {
+      appTitle: 'Konten-Inventar',
+      tagline: 'Welche Konten es gibt, wer sie nutzt und wer worauf Zugriff hat.',
+      showPast: 'Frühere Einträge zeigen',
+      openFile: 'Andere Datei öffnen',
+      language: 'Sprache',
+      diagramLabel: 'Diagramm der Projekte, Konten und ihrer Verbindungen',
+      legendUse: 'Projekt nutzt Konto',
+      legendConn: 'hat Zugriff auf',
+      legendBroad: 'weitreichender Zugriff, prüfen',
+      legendGone: 'entfernt',
+      emptyTitle: 'Konten-Inventar öffnen',
+      emptyText: 'Zieh deine ACCOUNTS.md auf diese Seite oder wähle die Datei aus. Sie wird nur im Browser gelesen und nirgends hochgeladen.',
+      chooseFile: 'Datei auswählen',
+      badFile: 'Diese Datei sieht nicht nach einem Konten-Inventar aus. Sie braucht Abschnitte namens Accounts, Connections und Projects.',
+      exampleNote: 'Diese Seite zeigt Beispieldaten mit erfundenen Konten. Für dein eigenes Inventar wähle deine ACCOUNTS.md über „Andere Datei öffnen“. Sie wird nur auf deinem Gerät gelesen und nie hochgeladen.',
+      lastUpdated: 'Zuletzt aktualisiert am {date}.',
+      source: 'Quelle: {source}',
+
+      colProjects: 'Projekte',
+      colAccounts: 'Konten',
+      removed: 'entfernt',
+      costUnknown: 'Kosten unbekannt',
+      free: 'kostenlos',
+      usageBased: 'nach Nutzung',
+      perMonth: '/Monat',
+      perYear: '/Jahr',
+      billedAs: 'abgerechnet in {amount}',
+      rateNote: 'umgerechnet mit {rate}',
+      currency: 'Währung',
+      chipPending: 'Ausstehend',
+      chipWaiting: 'Wartet',
+      chipKeyExpiring: 'Key läuft ab',
+      chipRenewsSoon: 'Verlängert bald',
+      chipRemoved: 'Entfernt',
+      chipBroad: 'Weitreichender Zugriff',
+
+      sFixed: 'Fixkosten pro Monat',
+      none: 'Keine',
+      plusExtra: 'plus {list}',
+      nUsage: '{n} nach Nutzung',
+      nUnknown: '{n} unbekannt',
+      sAccounts: 'Konten',
+      inProjects: function (v) { return 'in ' + v.n + (v.n === 1 ? ' Projekt' : ' Projekten'); },
+      nKeys: count('Key', 'Keys'),
+      sWaiting: 'Warten auf Anbieter',
+      sTodo: 'Zu erledigen',
+
+      days: count('Tag', 'Tage'),
+      daysIn: count('Tag', 'Tagen'),
+      expiresPassed: 'Ablaufdatum {date} ist vorbei',
+      expiresToday: 'Läuft heute ab',
+      expiresIn: 'Läuft in {days} ab ({date})',
+      renewsPassed: 'Verlängerungs- oder Ablaufdatum {date} ist vorbei',
+      renewsToday: 'Verlängert sich heute oder läuft ab',
+      renewsIn: 'Verlängert sich oder läuft ab in {days} ({date})',
+      broadAccess: 'Weitreichender Zugriff: {scope}',
+      keyTitle: '{account}-Key {name}',
+      theRequest: 'die Anfrage bei {account}',
+
+      overview: 'Übersicht',
+      overviewLead: 'Wähle ein Projekt, ein Konto oder einen Pfeil für Details.',
+      backToOverview: 'Zurück zur Übersicht',
+      hWaiting: 'Warten auf Anbieter',
+      hTodo: 'Zu erledigen',
+      hLook: 'Einen Blick wert',
+      hAccess: 'Wer hat Zugriff worauf',
+      nothingOpen: 'Nichts offen.',
+      hUsedIn: 'Genutzt in',
+      hAccounts: 'Konten',
+      hKeys: 'Keys und Tokens',
+      hConnections: 'Verbindungen',
+      hEarlier: 'Frühere Anfragen',
+      since: 'Seit {date}',
+      followUp: 'nachhaken am {date}',
+      followUpLate: 'nachhaken am {date} (überfällig)',
+      waitingOn: 'Warten auf {name}',
+      blocks: 'Blockiert:',
+      expiresOn: 'läuft ab am {date}',
+      hasAccessTo: ' hat Zugriff auf ',
+      fType: 'Typ',
+      fScope: 'Umfang',
+      fUsedIn: 'Genutzt in',
+      fEnv: 'Env',
+      fStoredIn: 'Gespeichert in',
+      fCreated: 'Erstellt',
+      fStatus: 'Status',
+      fRenews: 'Verlängert',
+      fLogin: 'Login gespeichert in',
+      fTerms: 'AGB',
+      fFor: 'Für',
+      fRevokeAt: 'Entziehen unter',
+      fSince: 'Seit',
+
+      removeProject: 'Dieses Projekt entfernen',
+      removeAccount: 'Dieses Konto entfernen',
+      saves: 'Spart {amount} pro Monat an bekannten Fixkosten.',
+      hint: 'Für eine Schritt-für-Schritt-Anleitung frag Claude: „Wie entferne ich {name}?“ Wenn du fertig bist, markiert Claude die Einträge als entfernt.',
+      stepRevoke: 'Zugriff von {from} auf {to} entziehen{type}',
+      stepNarrow: '{project} aus dem Zugriff von {from} auf {to} herausnehmen{type}',
+      keepConn: 'Die Verbindung selbst behalten: {names} braucht sie noch.',
+      stepDeleteKey: '{account}-Key {key} löschen',
+      removeEnvFrom: '{env} aus {where} entfernen (Hosting, CI-Secrets, lokale .env).',
+      removeEnvAny: '{env} überall entfernen, wo er gesetzt ist (Hosting, CI-Secrets, lokale .env).',
+      stepCheckKey: '{account}-Key {key} prüfen',
+      checkKeyNote: 'Wird auch von {names} genutzt. Umfang einschränken, falls er {project} abdeckt.',
+      stepDeleteIn: 'In {account} löschen: {items}',
+      keepAccount: 'Konto behalten: {names} nutzt es noch.',
+      stepDns: 'DNS-Einträge für {domain} entfernen',
+      inAccount: 'In {account}',
+      stepWithdrawAt: 'Anfrage bei {account} zurückziehen: {what}',
+      stepWithdraw: 'Anfrage zurückziehen: {what}',
+      stepClose: '{account}-Konto schließen',
+      cancelPlan: 'Vorher den bezahlten Tarif kündigen: {cost}.',
+      usageCharges: 'Letzte Rechnung auf offene Nutzungskosten prüfen.',
+      checkPlan: 'Prüfen, ob noch ein bezahlter Tarif läuft.',
+      renewsOn: 'Verlängert sich oder läuft ab am {date}.',
+      removeLogin: 'Danach den gespeicherten Login entfernen ({where}).',
+      stepReplace: '{account} ersetzen in {names}',
+      breaksNote: 'Diese Projekte funktionieren ohne das Konto nicht mehr.',
+
+      colAccountsServers: 'Konten und Server',
+      hServers: 'Server',
+      hApps: 'Apps und URLs',
+      hRunsOn: 'Läuft auf',
+      nServers: count('Server', 'Server'),
+      nApps: count('App', 'Apps'),
+      internalApp: 'nicht öffentlich',
+      removeServer: 'Diesen Server entfernen',
+      stepDeleteApp: '{app} auf {server} löschen',
+      stepNarrowApp: '{project} aus {app} auf {server} herausnehmen',
+      keepApp: 'Die App selbst behalten: {names} nutzt sie noch.',
+      stepDnsHost: 'DNS-Eintrag für {host} entfernen',
+      stepDeleteServer: 'Server {server} löschen',
+      goesWith: 'Damit verschwindet auch: {apps}.',
+      stepMoveApp: '{app} umziehen oder abschalten, genutzt von {names}',
+      serverAt: 'Server bei {account}',
+      st_active: 'aktiv', st_pending: 'ausstehend', st_removed: 'entfernt', st_revoked: 'widerrufen',
+      st_expired: 'abgelaufen', st_deleted: 'gelöscht', st_waiting: 'wartet', st_resolved: 'erledigt'
+    },
+
+    fr: {
+      appTitle: 'Inventaire des comptes',
+      tagline: 'Quels comptes existent, qui les utilise et qui a accès à quoi.',
+      showPast: 'Afficher les entrées passées',
+      openFile: 'Ouvrir un autre fichier',
+      language: 'Langue',
+      diagramLabel: 'Diagramme des projets, des comptes et de leurs connexions',
+      legendUse: 'le projet utilise le compte',
+      legendConn: 'a accès à',
+      legendBroad: 'accès étendu, à vérifier',
+      legendGone: 'supprimé',
+      emptyTitle: 'Ouvrir votre inventaire des comptes',
+      emptyText: 'Déposez votre ACCOUNTS.md n’importe où sur cette page, ou choisissez le fichier. Il est lu dans votre navigateur et n’est jamais envoyé.',
+      chooseFile: 'Choisir un fichier',
+      badFile: 'Ce fichier ne ressemble pas à un inventaire des comptes. Il lui faut des sections nommées Accounts, Connections et Projects.',
+      exampleNote: 'Cette page montre des données d’exemple avec des comptes fictifs. Pour voir votre inventaire, choisissez votre ACCOUNTS.md avec « Ouvrir un autre fichier ». Il est lu sur votre appareil et n’est jamais envoyé.',
+      lastUpdated: 'Mis à jour le {date}.',
+      source: 'Source : {source}',
+
+      colProjects: 'Projets',
+      colAccounts: 'Comptes',
+      removed: 'supprimé',
+      costUnknown: 'coût inconnu',
+      free: 'gratuit',
+      usageBased: 'à l’usage',
+      perMonth: '/mois',
+      perYear: '/an',
+      billedAs: 'facturé {amount}',
+      rateNote: 'converti au taux {rate}',
+      currency: 'Devise',
+      chipPending: 'Pas encore actif',
+      chipWaiting: 'En attente',
+      chipKeyExpiring: 'Clé bientôt expirée',
+      chipRenewsSoon: 'Renouvellement proche',
+      chipRemoved: 'Supprimé',
+      chipBroad: 'Accès étendu',
+
+      sFixed: 'Coûts fixes par mois',
+      none: 'Aucun',
+      plusExtra: 'plus {list}',
+      nUsage: '{n} à l’usage',
+      nUnknown: function (v) { return v.n + (v.n === 1 ? ' inconnu' : ' inconnus'); },
+      sAccounts: 'Comptes',
+      inProjects: function (v) { return 'dans ' + v.n + (v.n === 1 ? ' projet' : ' projets'); },
+      nKeys: count('clé', 'clés'),
+      sWaiting: 'En attente des fournisseurs',
+      sTodo: 'À faire',
+
+      days: count('jour', 'jours'),
+      daysIn: count('jour', 'jours'),
+      expiresPassed: 'La date d’expiration {date} est passée',
+      expiresToday: 'Expire aujourd’hui',
+      expiresIn: 'Expire dans {days} ({date})',
+      renewsPassed: 'La date de renouvellement ou d’expiration {date} est passée',
+      renewsToday: 'Se renouvelle ou expire aujourd’hui',
+      renewsIn: 'Se renouvelle ou expire dans {days} ({date})',
+      broadAccess: 'Accès étendu : {scope}',
+      keyTitle: 'Clé {account} {name}',
+      theRequest: 'la demande {account}',
+
+      overview: 'Vue d’ensemble',
+      overviewLead: 'Sélectionnez un projet, un compte ou une flèche pour voir les détails.',
+      backToOverview: 'Retour à la vue d’ensemble',
+      hWaiting: 'En attente des fournisseurs',
+      hTodo: 'À faire',
+      hLook: 'À vérifier',
+      hAccess: 'Qui a accès à quoi',
+      nothingOpen: 'Rien en suspens.',
+      hUsedIn: 'Utilisé dans',
+      hAccounts: 'Comptes',
+      hKeys: 'Clés et jetons',
+      hConnections: 'Connexions',
+      hEarlier: 'Demandes précédentes',
+      since: 'Depuis le {date}',
+      followUp: 'relancer le {date}',
+      followUpLate: 'relancer le {date} (dépassé)',
+      waitingOn: 'En attente de {name}',
+      blocks: 'Bloque :',
+      expiresOn: 'expire le {date}',
+      hasAccessTo: ' a accès à ',
+      fType: 'Type',
+      fScope: 'Portée',
+      fUsedIn: 'Utilisé dans',
+      fEnv: 'Variable',
+      fStoredIn: 'Stocké dans',
+      fCreated: 'Créé le',
+      fStatus: 'Statut',
+      fRenews: 'Renouvellement',
+      fLogin: 'Identifiants dans',
+      fTerms: 'Conditions',
+      fFor: 'Pour',
+      fRevokeAt: 'Révoquer dans',
+      fSince: 'Depuis',
+
+      removeProject: 'Supprimer ce projet',
+      removeAccount: 'Supprimer ce compte',
+      saves: 'Économise {amount} par mois de coûts fixes connus.',
+      hint: 'Pour un guide pas à pas, demandez à Claude « Comment supprimer {name} ? ». Une fois terminé, il marque les entrées comme supprimées.',
+      stepRevoke: 'Révoquer l’accès de {from} à {to}{type}',
+      stepNarrow: 'Retirer {project} de l’accès de {from} à {to}{type}',
+      keepConn: 'Garder la connexion elle-même : {names} en a encore besoin.',
+      stepDeleteKey: 'Supprimer la clé {account} {key}',
+      removeEnvFrom: 'Retirer {env} de {where} (hébergement, secrets CI, .env local).',
+      removeEnvAny: 'Retirer {env} partout où elle est définie (hébergement, secrets CI, .env local).',
+      stepCheckKey: 'Vérifier la clé {account} {key}',
+      checkKeyNote: 'Aussi utilisée par {names}. Restreindre sa portée si elle couvre {project}.',
+      stepDeleteIn: 'Supprimer dans {account} : {items}',
+      keepAccount: 'Garder le compte : {names} l’utilise encore.',
+      stepDns: 'Supprimer les enregistrements DNS de {domain}',
+      inAccount: 'Dans {account}',
+      stepWithdrawAt: 'Retirer la demande chez {account} : {what}',
+      stepWithdraw: 'Retirer la demande : {what}',
+      stepClose: 'Fermer le compte {account}',
+      cancelPlan: 'Résilier d’abord l’offre payante : {cost}.',
+      usageCharges: 'Vérifier la dernière facture pour des frais d’usage restants.',
+      checkPlan: 'Vérifier si une offre payante est encore active.',
+      renewsOn: 'Renouvellement ou expiration le {date}.',
+      removeLogin: 'Puis supprimer les identifiants enregistrés ({where}).',
+      stepReplace: 'Remplacer {account} dans {names}',
+      breaksNote: 'Ces projets ne fonctionnent plus sans ce compte.',
+
+      colAccountsServers: 'Comptes et serveurs',
+      hServers: 'Serveurs',
+      hApps: 'Applications et URL',
+      hRunsOn: 'Tourne sur',
+      nServers: count('serveur', 'serveurs'),
+      nApps: count('application', 'applications'),
+      internalApp: 'non public',
+      removeServer: 'Supprimer ce serveur',
+      stepDeleteApp: 'Supprimer {app} sur {server}',
+      stepNarrowApp: 'Retirer {project} de {app} sur {server}',
+      keepApp: 'Garder l’application : {names} l’utilise encore.',
+      stepDnsHost: 'Supprimer l’enregistrement DNS de {host}',
+      stepDeleteServer: 'Supprimer le serveur {server}',
+      goesWith: 'Cela supprime aussi : {apps}.',
+      stepMoveApp: 'Déplacer ou arrêter {app}, utilisée par {names}',
+      serverAt: 'Serveur chez {account}',
+      st_active: 'actif', st_pending: 'pas encore actif', st_removed: 'supprimé', st_revoked: 'révoqué',
+      st_expired: 'expiré', st_deleted: 'supprimé', st_waiting: 'en attente', st_resolved: 'résolu'
+    },
+
+    es: {
+      appTitle: 'Inventario de cuentas',
+      tagline: 'Qué cuentas existen, quién las usa y quién tiene acceso a qué.',
+      showPast: 'Mostrar entradas anteriores',
+      openFile: 'Abrir otro archivo',
+      language: 'Idioma',
+      diagramLabel: 'Diagrama de proyectos, cuentas y sus conexiones',
+      legendUse: 'el proyecto usa la cuenta',
+      legendConn: 'tiene acceso a',
+      legendBroad: 'acceso amplio, conviene revisarlo',
+      legendGone: 'eliminado',
+      emptyTitle: 'Abre tu inventario de cuentas',
+      emptyText: 'Suelta tu ACCOUNTS.md en cualquier parte de esta página o elige el archivo. Se lee en tu navegador y nunca se sube.',
+      chooseFile: 'Elegir archivo',
+      badFile: 'Este archivo no parece un inventario de cuentas. Necesita secciones llamadas Accounts, Connections y Projects.',
+      exampleNote: 'Esta página muestra datos de ejemplo con cuentas inventadas. Para ver tu propio inventario, elige tu ACCOUNTS.md con «Abrir otro archivo». Se lee en tu dispositivo y nunca se sube.',
+      lastUpdated: 'Actualizado el {date}.',
+      source: 'Fuente: {source}',
+
+      colProjects: 'Proyectos',
+      colAccounts: 'Cuentas',
+      removed: 'eliminado',
+      costUnknown: 'coste desconocido',
+      free: 'gratis',
+      usageBased: 'según uso',
+      perMonth: '/mes',
+      perYear: '/año',
+      billedAs: 'se factura en {amount}',
+      rateNote: 'convertido a {rate}',
+      currency: 'Moneda',
+      chipPending: 'Pendiente',
+      chipWaiting: 'En espera',
+      chipKeyExpiring: 'Clave por caducar',
+      chipRenewsSoon: 'Se renueva pronto',
+      chipRemoved: 'Eliminado',
+      chipBroad: 'Acceso amplio',
+
+      sFixed: 'Coste fijo al mes',
+      none: 'Ninguno',
+      plusExtra: 'más {list}',
+      nUsage: '{n} según uso',
+      nUnknown: function (v) { return v.n + (v.n === 1 ? ' desconocido' : ' desconocidos'); },
+      sAccounts: 'Cuentas',
+      inProjects: function (v) { return 'en ' + v.n + (v.n === 1 ? ' proyecto' : ' proyectos'); },
+      nKeys: count('clave', 'claves'),
+      sWaiting: 'Esperando a proveedores',
+      sTodo: 'Por hacer',
+
+      days: count('día', 'días'),
+      daysIn: count('día', 'días'),
+      expiresPassed: 'La fecha de caducidad {date} ya pasó',
+      expiresToday: 'Caduca hoy',
+      expiresIn: 'Caduca en {days} ({date})',
+      renewsPassed: 'La fecha de renovación o caducidad {date} ya pasó',
+      renewsToday: 'Se renueva o caduca hoy',
+      renewsIn: 'Se renueva o caduca en {days} ({date})',
+      broadAccess: 'Acceso amplio: {scope}',
+      keyTitle: 'Clave de {account} {name}',
+      theRequest: 'la solicitud a {account}',
+
+      overview: 'Resumen',
+      overviewLead: 'Selecciona un proyecto, una cuenta o una flecha para ver los detalles.',
+      backToOverview: 'Volver al resumen',
+      hWaiting: 'Esperando a proveedores',
+      hTodo: 'Por hacer',
+      hLook: 'Conviene revisar',
+      hAccess: 'Quién tiene acceso a qué',
+      nothingOpen: 'No hay nada pendiente.',
+      hUsedIn: 'Se usa en',
+      hAccounts: 'Cuentas',
+      hKeys: 'Claves y tokens',
+      hConnections: 'Conexiones',
+      hEarlier: 'Solicitudes anteriores',
+      since: 'Desde el {date}',
+      followUp: 'reclamar el {date}',
+      followUpLate: 'reclamar el {date} (vencido)',
+      waitingOn: 'Esperando a {name}',
+      blocks: 'Bloquea:',
+      expiresOn: 'caduca el {date}',
+      hasAccessTo: ' tiene acceso a ',
+      fType: 'Tipo',
+      fScope: 'Alcance',
+      fUsedIn: 'Se usa en',
+      fEnv: 'Variable',
+      fStoredIn: 'Guardada en',
+      fCreated: 'Creada',
+      fStatus: 'Estado',
+      fRenews: 'Renovación',
+      fLogin: 'Acceso guardado en',
+      fTerms: 'Términos',
+      fFor: 'Para',
+      fRevokeAt: 'Revocar en',
+      fSince: 'Desde',
+
+      removeProject: 'Eliminar este proyecto',
+      removeAccount: 'Eliminar esta cuenta',
+      saves: 'Ahorra {amount} al mes en costes fijos conocidos.',
+      hint: 'Para una guía paso a paso, pregúntale a Claude «¿Cómo elimino {name}?». Cuando termines, marcará las entradas como eliminadas.',
+      stepRevoke: 'Revocar el acceso de {from} a {to}{type}',
+      stepNarrow: 'Quitar {project} del acceso de {from} a {to}{type}',
+      keepConn: 'Mantener la conexión: {names} todavía la necesita.',
+      stepDeleteKey: 'Eliminar la clave de {account} {key}',
+      removeEnvFrom: 'Quitar {env} de {where} (hosting, secretos de CI, .env local).',
+      removeEnvAny: 'Quitar {env} de todos los sitios donde esté definida (hosting, secretos de CI, .env local).',
+      stepCheckKey: 'Revisar la clave de {account} {key}',
+      checkKeyNote: 'También la usa {names}. Limita su alcance si cubre {project}.',
+      stepDeleteIn: 'Eliminar en {account}: {items}',
+      keepAccount: 'Mantener la cuenta: {names} todavía la usa.',
+      stepDns: 'Eliminar los registros DNS de {domain}',
+      inAccount: 'En {account}',
+      stepWithdrawAt: 'Retirar la solicitud a {account}: {what}',
+      stepWithdraw: 'Retirar la solicitud: {what}',
+      stepClose: 'Cerrar la cuenta de {account}',
+      cancelPlan: 'Cancela primero el plan de pago: {cost}.',
+      usageCharges: 'Revisa la última factura por si quedan cargos por uso.',
+      checkPlan: 'Comprueba si sigue activo algún plan de pago.',
+      renewsOn: 'Se renueva o caduca el {date}.',
+      removeLogin: 'Después borra el acceso guardado ({where}).',
+      stepReplace: 'Sustituir {account} en {names}',
+      breaksNote: 'Estos proyectos dejan de funcionar sin esta cuenta.',
+
+      colAccountsServers: 'Cuentas y servidores',
+      hServers: 'Servidores',
+      hApps: 'Aplicaciones y URL',
+      hRunsOn: 'Se ejecuta en',
+      nServers: count('servidor', 'servidores'),
+      nApps: count('aplicación', 'aplicaciones'),
+      internalApp: 'no público',
+      removeServer: 'Eliminar este servidor',
+      stepDeleteApp: 'Eliminar {app} en {server}',
+      stepNarrowApp: 'Quitar {project} de {app} en {server}',
+      keepApp: 'Mantener la aplicación: {names} todavía la usa.',
+      stepDnsHost: 'Eliminar el registro DNS de {host}',
+      stepDeleteServer: 'Eliminar el servidor {server}',
+      goesWith: 'Esto también elimina: {apps}.',
+      stepMoveApp: 'Mover o apagar {app}, usada por {names}',
+      serverAt: 'Servidor en {account}',
+      st_active: 'activo', st_pending: 'pendiente', st_removed: 'eliminado', st_revoked: 'revocado',
+      st_expired: 'caducado', st_deleted: 'eliminado', st_waiting: 'en espera', st_resolved: 'resuelto'
+    }
+  };
+
+  var LANG_KEY = 'account-inventory-lang';
+  var lang = pickLang();
+
+  function pickLang() {
+    var saved = null;
+    try { saved = localStorage.getItem(LANG_KEY); } catch (error) { saved = null; }
+    if (saved && STRINGS[saved]) return saved;
+    var wanted = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
+    for (var i = 0; i < wanted.length; i++) {
+      var code = String(wanted[i]).slice(0, 2).toLowerCase();
+      if (STRINGS[code]) return code;
+    }
+    return 'en';
+  }
+
+  function t(key, vars) {
+    var value = STRINGS[lang][key];
+    if (value == null) value = STRINGS.en[key];
+    if (value == null) return key;
+    if (typeof value === 'function') return value(vars || {});
+    return value.replace(/\{(\w+)\}/g, function (match, name) {
+      return vars && vars[name] != null ? vars[name] : match;
+    });
+  }
+
+  // Status keywords in the file are English; translate the keyword and keep the rest (dates, notes).
+  function statusText(status) {
+    return (status || '').replace(/^(active|pending|removed|revoked|expired|deleted|waiting|resolved)\b/i, function (word) {
+      return t('st_' + word.toLowerCase());
+    });
+  }
+
+  function applyStaticText() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
+      el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+    });
+    document.title = t('appTitle');
+  }
+
+  // --- DOM helpers ---------------------------------------------------------
+
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    for (var key in attrs || {}) {
+      if (attrs[key] != null && attrs[key] !== false) el.setAttribute(key, attrs[key]);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var kid = arguments[i];
+      if (kid != null && kid !== false && kid !== '') el.append(kid);
+    }
+    return el;
+  }
+
+  function svg(tag, attrs) {
+    var el = document.createElementNS(SVG_NS, tag);
+    for (var key in attrs || {}) el.setAttribute(key, attrs[key]);
+    for (var i = 2; i < arguments.length; i++) el.append(arguments[i]);
+    return el;
+  }
+
+  // Renders the small subset of inline Markdown used in inventory cells.
+  // Links become plain text inside buttons, where a nested link would be invalid.
+  function inline(text, plainLinks) {
+    var frag = document.createDocumentFragment();
+    var re = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*/g;
+    var last = 0, m;
+    text = human(text || '');
+    while ((m = re.exec(text))) {
+      if (m.index > last) frag.append(text.slice(last, m.index));
+      if (m[1]) frag.append(plainLinks ? m[1] : h('a', { href: m[2], target: '_blank', rel: 'noopener noreferrer' }, m[1]));
+      else if (m[3]) frag.append(h('code', null, m[3]));
+      else frag.append(h('strong', null, m[4]));
+      last = re.lastIndex;
+    }
+    if (last < text.length) frag.append(text.slice(last));
+    return frag;
+  }
+
+  // --- Parsing -------------------------------------------------------------
+
+  function clean(value) {
+    value = (value || '').trim();
+    return /^[-–—]?$/.test(value) ? '' : value;
+  }
+  function keyOf(header) { return header.toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function idOf(text) { var m = ID.exec(text || ''); return m ? m[0] : ''; }
+  function idsOf(text) { return (text || '').match(IDS) || []; }
+  function nameAfterId(text) { return (text || '').replace(/^\s*[APCKWS]-\d+\s*/, '').trim(); }
+  function numOf(id) { return parseInt(id.slice(2), 10) || 0; }
+  function isRemoved(status) { return /^(removed|revoked|expired|deleted)/i.test(status || ''); }
+
+  function splitRow(line) {
+    var cells = [], cur = '', inCode = false, s = line.trim();
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (ch === '\\' && s[i + 1] === '|') { cur += '|'; i++; continue; }
+      if (ch === '`') inCode = !inCode;
+      if (ch === '|' && !inCode) { cells.push(cur.trim()); cur = ''; continue; }
+      cur += ch;
+    }
+    cells.push(cur.trim());
+    if (s.charAt(0) === '|') cells.shift();
+    if (s.charAt(s.length - 1) === '|') cells.pop();
+    return cells;
+  }
+
+  function parseNumber(s) {
+    var comma = s.lastIndexOf(','), dot = s.lastIndexOf('.');
+    if (comma > -1 && dot > -1) s = comma > dot ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+    else if (comma > -1) s = /^\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+    return parseFloat(s);
+  }
+
+  // A Cost cell holds the billed amount first, then its conversion: "$7/month ≈ €6.02/month (Starter)".
+  // Every amount found is kept per currency; the first one is what the provider bills.
+  function parseCost(raw) {
+    var text = raw || '';
+    var cost = { raw: text, kind: 'unknown', amounts: {}, original: '', plan: '' };
+    var plan = /\(([^()]*)\)\s*$/.exec(text);
+    if (plan && !/\d\s*(?:\/|per\s)/.test(plan[1])) cost.plan = plan[1].trim();
+    if (!text || /^unknown/i.test(text)) return cost;
+    if (/^free/i.test(text)) { cost.kind = 'free'; return cost; }
+    if (/^usage/i.test(text)) { cost.kind = 'usage'; return cost; }
+    var re = /([$€£¥]|\b[A-Z]{3}\b)?\s?(\d[\d.,]*\d|\d)\s?([$€£¥]|\b[A-Z]{3}\b)?\s*(?:\/|per\s+)\s*(month|mo|year|yr|annum)/g, m;
+    while ((m = re.exec(text))) {
+      var cur = currencyCode(m[1] || m[3]);
+      var amount = parseNumber(m[2]);
+      if (!cur || isNaN(amount) || cost.amounts[cur]) continue;
+      var period = /^mo/.test(m[4]) ? 'month' : 'year';
+      cost.amounts[cur] = { amount: amount, period: period, monthly: period === 'month' ? amount : amount / 12 };
+      if (!cost.original) cost.original = cur;
+    }
+    if (cost.original) cost.kind = 'fixed';
+    return cost;
+  }
+
+  function sectionOf(heading) {
+    var t = heading.toLowerCase();
+    if (/project/.test(t)) return 'projects';
+    if (/server|self-host|vps/.test(t)) return 'servers';
+    if (/waiting|pending/.test(t)) return 'waiting';
+    if (/key|token|credential/.test(t)) return 'keys';
+    if (/connection|link/.test(t)) return 'connections';
+    if (/account|overview|service/.test(t)) return 'accounts';
+    if (/open|todo|to-do/.test(t)) return 'open';
+    return '';
+  }
+
+  function parseInventory(md) {
+    var lines = md.replace(/\r\n?/g, '\n').split('\n');
+    var out = { title: '', updated: '', accounts: [], keys: [], connections: [], projects: [], servers: [], waiting: [], openItems: [] };
+    var section = '', project = null, server = null, header = null, m;
+
+    lines.forEach(function (rawLine) {
+      var line = rawLine.trim();
+      if (line.charAt(0) !== '|') header = null;
+
+      if ((m = /^#\s+(.+)/.exec(line))) { out.title = m[1]; return; }
+      if ((m = /^##\s+(.+)/.exec(line))) { section = sectionOf(m[1]); project = server = null; return; }
+      if ((m = /^###\s+(.+)/.exec(line))) {
+        project = server = null;
+        if (section === 'projects' && idOf(m[1])) {
+          project = { id: idOf(m[1]), name: nameAfterId(m[1]), meta: [], rows: [] };
+          out.projects.push(project);
+        }
+        if (section === 'servers' && idOf(m[1])) {
+          server = { id: idOf(m[1]), name: nameAfterId(m[1]), meta: [], apps: [] };
+          out.servers.push(server);
+        }
+        return;
+      }
+      if ((m = /^>\s*Last updated:\s*(.+)/i.exec(line))) { out.updated = m[1].trim(); return; }
+      // "> Exchange rate: 1 USD = 0.86 EUR (ECB, 2026-11-15)" converts amounts that are stored in one currency only.
+      if ((m = /^>\s*Exchange rate:\s*1\s*(USD|EUR)\s*=\s*([\d.,]+)\s*(USD|EUR)(.*)/i.exec(line))) {
+        var rate = parseNumber(m[2]);
+        if (rate > 0 && m[1].toUpperCase() !== m[3].toUpperCase()) {
+          out.rate = m[1].toUpperCase() === 'USD' ? rate : 1 / rate;
+          out.rateText = line.replace(/^>\s*Exchange rate:\s*/i, '').trim();
+        }
+        return;
+      }
+
+      if (line.charAt(0) === '|') {
+        var cells = splitRow(line);
+        if (!header) { header = cells.map(keyOf); return; }
+        if (cells.every(function (c) { return /^:?-+:?$/.test(c); })) return;
+        var row = {};
+        header.forEach(function (key, i) { row[key] = clean(cells[i]); });
+        var status = row.status || '';
+
+        if (section === 'accounts' && idOf(row.id)) {
+          out.accounts.push({
+            id: idOf(row.id),
+            name: row.service || row.name || '',
+            login: row.accountlogin || row.account || row.login || '',
+            usedIn: row.usedin || '',
+            cost: parseCost(row.cost),
+            renews: row.renewsexpires || row.renews || row.expires || '',
+            terms: row.licenseterms || row.license || row.terms || '',
+            secret: row.secretstoredin || row.secret || '',
+            status: status || 'active',
+            removed: isRemoved(status),
+            pending: /^pending/i.test(status)
+          });
+        } else if (section === 'keys' && idOf(row.id)) {
+          out.keys.push({
+            id: idOf(row.id),
+            account: idOf(row.account),
+            name: row.name || '',
+            type: row.type || '',
+            scope: row.scope || '',
+            usedIn: row.usedin || row.usedby || '',
+            env: row.envvariable || row.env || '',
+            expires: row.expires || '',
+            secret: row.secretstoredin || row.secret || '',
+            created: row.created || row.since || '',
+            status: status || 'active',
+            removed: isRemoved(status)
+          });
+        } else if (section === 'connections' && idOf(row.id)) {
+          var scope = row.scope || '';
+          var projects = idsOf(row.project).filter(function (id) { return id.charAt(0) === 'P'; });
+          out.connections.push({
+            projects: projects,
+            id: idOf(row.id),
+            from: idOf(row.from), to: idOf(row.to),
+            type: row.type || '',
+            scope: scope,
+            revoke: row.revokeat || row.revoke || '',
+            since: row.since || '',
+            status: status || 'active',
+            removed: isRemoved(status),
+            broad: /\ball\b|write|admin|full access/i.test(scope)
+          });
+        } else if (section === 'waiting' && idOf(row.id)) {
+          out.waiting.push({
+            id: idOf(row.id),
+            account: idOf(row.account),
+            what: row.waitingfor || row.what || '',
+            since: row.since || row.requested || '',
+            followUp: row.followup || '',
+            blocks: row.blocks || '',
+            status: status || 'waiting',
+            resolved: /^(resolved|done|approved|rejected|removed|cancel)/i.test(status)
+          });
+        } else if (section === 'servers' && server) {
+          var appName = row.app || row.name || row.service || '';
+          if (appName && !/^[-–—]?$/.test(appName)) {
+            server.apps.push({
+              name: appName,
+              url: (row.url || row.domain || row.address || '').replace(/`/g, ''),
+              runs: row.runs || row.what || row.image || '',
+              projects: idsOf(row.project || row.projects).filter(function (id) { return id.charAt(0) === 'P'; }),
+              since: row.since || '',
+              status: status || 'active',
+              removed: isRemoved(status)
+            });
+          }
+        } else if (section === 'projects' && project) {
+          var accountCell = row.account || row.service || '';
+          if (idOf(accountCell)) {
+            project.rows.push({
+              account: idOf(accountCell),
+              purpose: row.purpose || '',
+              resources: row.resources || row.resourcesids || '',
+              access: row.accessscopes || row.access || row.scopes || '',
+              env: row.envvariable || row.env || '',
+              since: row.since || '',
+              status: status || 'active',
+              removed: isRemoved(status)
+            });
+          }
+        }
+        return;
+      }
+
+      var block = section === 'projects' ? project : section === 'servers' ? server : null;
+      if (block && line && line.charAt(0) !== '>') {
+        line.split(/\s+·\s+/).forEach(function (part) {
+          var pos = part.indexOf(':');
+          if (pos > 0) block.meta.push({ key: part.slice(0, pos).trim(), value: part.slice(pos + 1).trim() });
+        });
+        return;
+      }
+      if (section === 'open' && (m = /^[-*]\s+\[( |x|X)\]\s+(.+)/.exec(line))) {
+        out.openItems.push({ done: m[1] !== ' ', text: m[2] });
+      }
+    });
+
+    return finalize(out);
+  }
+
+  // Resolves cross-references and derives the "project uses account" edges.
+  function finalize(out) {
+    out.byId = {};
+    out.projects.forEach(function (p) { out.byId[p.id] = { kind: 'P', data: p }; });
+
+    // Projects that are only mentioned in an account's "Used in" cell.
+    out.accounts.forEach(function (a) {
+      a.usedIn.split(',').forEach(function (part) {
+        var id = idOf(part);
+        if (id && id.charAt(0) === 'P' && !out.byId[id]) {
+          var stub = { id: id, name: nameAfterId(part), meta: [], rows: [] };
+          out.projects.push(stub);
+          out.byId[id] = { kind: 'P', data: stub };
+        }
+      });
+    });
+    out.accounts.forEach(function (a) { out.byId[a.id] = { kind: 'A', data: a }; });
+    out.connections.forEach(function (c) { out.byId[c.id] = { kind: 'C', data: c }; });
+
+    // A server sits in the account it is rented from; its apps are what projects actually reach.
+    out.servers.forEach(function (s) {
+      var meta = function (key) { return (s.meta.filter(function (x) { return x.key.toLowerCase() === key; })[0] || {}).value || ''; };
+      s.account = idOf(meta('account') || meta('provider') || meta('hosted at'));
+      s.address = (meta('address') || meta('ip') || meta('host')).replace(/`/g, '');
+      s.panel = meta('panel');
+      s.status = meta('status') || 'active';
+      s.removed = isRemoved(s.status);
+      if (s.removed) s.apps.forEach(function (app) { app.removed = true; });
+      out.byId[s.id] = { kind: 'S', data: s };
+      s.apps.forEach(function (app) {
+        app.projects.forEach(function (pid) {
+          if (out.byId[pid]) return;
+          var stub = { id: pid, name: pid, meta: [], rows: [] };
+          out.projects.push(stub);
+          out.byId[pid] = { kind: 'P', data: stub };
+        });
+      });
+    });
+
+    // Keys and waiting entries have no node of their own; they open their account.
+    out.owner = {};
+    out.keys.concat(out.waiting).forEach(function (x) { if (out.byId[x.account]) out.owner[x.id] = x.account; });
+
+    var sortById = function (x, y) { return numOf(x.id) - numOf(y.id); };
+    ['projects', 'accounts', 'servers', 'keys', 'connections', 'waiting'].forEach(function (k) { out[k].sort(sortById); });
+    out.projects.forEach(function (p, i) { p.color = PROJECT_COLORS[i % PROJECT_COLORS.length]; });
+
+    out.uses = [];
+    var seen = {};
+    out.projects.forEach(function (p) {
+      p.rows.forEach(function (row) {
+        var account = out.byId[row.account];
+        if (!account || account.kind !== 'A' || seen[p.id + row.account]) return;
+        seen[p.id + row.account] = true;
+        out.uses.push({ project: p.id, account: row.account, removed: row.removed || account.data.removed, row: row });
+      });
+    });
+    out.accounts.forEach(function (a) {
+      idsOf(a.usedIn).forEach(function (pid) {
+        if (pid.charAt(0) !== 'P' || seen[pid + a.id]) return;
+        seen[pid + a.id] = true;
+        out.uses.push({ project: pid, account: a.id, removed: a.removed, row: null });
+      });
+    });
+
+    // Each project-to-app link on a server. The project uses the server's account through it, so the
+    // diagram draws the wire to the app instead of a second one to the account.
+    out.hosts = [];
+    out.servers.forEach(function (s) {
+      s.apps.forEach(function (app, i) {
+        app.projects.forEach(function (pid) {
+          out.hosts.push({ project: pid, server: s.id, app: app, index: i, removed: app.removed });
+          if (!s.account || !out.byId[s.account]) return;
+          if (!seen[pid + s.account]) {
+            seen[pid + s.account] = true;
+            out.uses.push({ project: pid, account: s.account, removed: app.removed, row: null });
+          }
+        });
+      });
+    });
+    out.uses.forEach(function (u) {
+      u.viaServer = out.hosts.some(function (x) {
+        return x.project === u.project && accountOfServer(out, x.server) === u.account && (!x.removed || u.removed);
+      });
+    });
+    return out;
+  }
+
+  function accountOfServer(data, sid) { var e = data.byId[sid]; return e ? e.data.account : ''; }
+
+  // --- Derived data --------------------------------------------------------
+
+  function refOf(id) { return inv.byId[id] ? id : inv.owner[id] || ''; }
+  function nameOf(id) {
+    var entry = inv.byId[id];
+    return entry && entry.data.name ? entry.data.name : id;
+  }
+
+  // IDs link entries in the file; on screen, names are enough.
+  function displayName(id) {
+    var entry = inv.byId[id];
+    if (entry) return entry.kind === 'C' ? connTitle(entry.data) : nameOf(id);
+    var k = inv.keys.filter(function (x) { return x.id === id; })[0];
+    if (k) return k.name;
+    var w = inv.waiting.filter(function (x) { return x.id === id; })[0];
+    if (w) return t('theRequest', { account: nameOf(w.account) });
+    return '';
+  }
+  function human(text) {
+    if (!inv) return text;
+    return text.replace(/\b([APCKWS]-\d+)\b( ?)/g, function (match, id, space, offset, whole) {
+      var name = displayName(id);
+      if (!name) return match;
+      var rest = whole.slice(offset + match.length).replace(/^`/, '');
+      return rest.indexOf(name.replace(/`/g, '')) === 0 ? '' : name + space;
+    });
+  }
+  function connTitle(c) { return nameOf(c.from) + ' → ' + nameOf(c.to); }
+
+  var CURRENCY_CODES = { '$': 'USD', '€': 'EUR', '£': 'GBP', '¥': 'JPY' };
+  function currencyCode(symbol) { return symbol ? CURRENCY_CODES[symbol] || symbol.toUpperCase() : ''; }
+
+  // Amounts are shown in US dollars or euros. English defaults to dollars, the other languages to euros.
+  var CURRENCY_KEY = 'account-inventory-currency';
+  var currencyPref = null;
+  try { currencyPref = localStorage.getItem(CURRENCY_KEY); } catch (error) { currencyPref = null; }
+  if (currencyPref !== 'USD' && currencyPref !== 'EUR') currencyPref = null;
+  function displayCurrency() { return currencyPref || (lang === 'en' ? 'USD' : 'EUR'); }
+
+  // EUR per USD, from the inventory's "Exchange rate" line.
+  function rateBetween(from, to) {
+    if (from === to) return 1;
+    if (!inv || !inv.rate) return 0;
+    if (from === 'USD' && to === 'EUR') return inv.rate;
+    if (from === 'EUR' && to === 'USD') return 1 / inv.rate;
+    return 0;
+  }
+  // The cost in the given currency: stored in the file if possible, otherwise converted. Null if neither works.
+  function costIn(cost, cur) {
+    var stored = cost.amounts[cur];
+    if (stored) return { amount: stored.amount, period: stored.period, monthly: stored.monthly, converted: cur !== cost.original };
+    var rate = rateBetween(cost.original, cur), o = cost.amounts[cost.original];
+    if (!rate || !o) return null;
+    return { amount: o.amount * rate, period: o.period, monthly: o.monthly * rate, converted: true };
+  }
+  function perText(c) { return money(c.cur, c.amount) + t(c.period === 'month' ? 'perMonth' : 'perYear'); }
+
+  // Adds up monthly fixed costs in the display currency. Amounts that cannot be converted are kept apart.
+  function sumMonthly(accounts) {
+    var cur = displayCurrency(), sum = { total: 0, any: false, converted: false, other: {} };
+    accounts.forEach(function (a) {
+      if (a.cost.kind !== 'fixed') return;
+      var c = costIn(a.cost, cur);
+      if (c) { sum.total += c.monthly; sum.any = true; sum.converted = sum.converted || c.converted; }
+      else sum.other[a.cost.original] = (sum.other[a.cost.original] || 0) + a.cost.amounts[a.cost.original].monthly;
+    });
+    var parts = sum.any ? [(sum.converted ? '≈ ' : '') + money(cur, sum.total)] : [];
+    Object.keys(sum.other).forEach(function (code) { parts.push(money(code, sum.other[code])); });
+    sum.text = parts.join(' + ');
+    return sum;
+  }
+  function money(currency, amount) {
+    var rounded = Math.round(amount * 100) / 100;
+    var code = CURRENCY_CODES[currency] || currency;
+    try {
+      var digits = rounded % 1 ? 2 : 0;
+      return new Intl.NumberFormat(lang, { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol', minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(rounded);
+    } catch (error) {
+      var value = rounded.toFixed(2).replace(/\.00$/, '');
+      return /^[A-Z]{3}$/.test(currency) ? currency + ' ' + value : currency + value;
+    }
+  }
+
+  // Fixed costs in the display currency; the keywords free, usage-based and unknown are translated.
+  function costLabel(a, short) {
+    if (a.cost.kind === 'unknown') return t('costUnknown');
+    var rest = a.cost.raw.replace(/^(free|usage-based)\s*/i, '');
+    if (a.cost.kind === 'free') return short ? t('free') : (t('free') + ' ' + rest).trim();
+    if (a.cost.kind === 'usage') return short ? t('usageBased') : (t('usageBased') + ' ' + rest).trim();
+    var cur = displayCurrency(), c = costIn(a.cost, cur);
+    if (!c) { cur = a.cost.original; c = a.cost.amounts[cur]; }
+    c = { cur: cur, amount: c.amount, period: c.period };
+    if (short) return perText(c);
+    var parts = [perText(c)];
+    if (cur !== a.cost.original) {
+      var o = a.cost.amounts[a.cost.original];
+      parts.push(t('billedAs', { amount: perText({ cur: a.cost.original, amount: o.amount, period: o.period }) }));
+    }
+    if (a.cost.plan) parts.push(a.cost.plan);
+    return parts.join(' · ');
+  }
+
+  function dateIn(text) { var m = /\d{4}-\d{2}-\d{2}/.exec(text || ''); return m ? m[0] : ''; }
+  function daysUntil(text) {
+    var date = dateIn(text);
+    if (!date) return null;
+    return Math.round((new Date(date + 'T00:00:00') - new Date(new Date().toDateString())) / 86400000);
+  }
+  function isSoon(text) { var d = daysUntil(text); return d !== null && d <= 30; }
+  // kind is 'expires' or 'renews'.
+  function dueText(text, kind) {
+    var d = daysUntil(text), date = dateIn(text);
+    if (d === null || d > 30) return '';
+    if (d < 0) return t(kind + 'Passed', { date: date });
+    return d === 0 ? t(kind + 'Today') : t(kind + 'In', { days: t('daysIn', { n: d }), date: date });
+  }
+
+  function keysOf(accountId) {
+    return inv.keys.filter(function (k) { return k.account === accountId && (state.showPast || !k.removed); });
+  }
+  function waitingOf(accountId) {
+    return inv.waiting.filter(function (w) { return w.account === accountId && !w.resolved; });
+  }
+
+  function totals() {
+    var active = inv.accounts.filter(function (a) { return !a.removed; });
+    var sum = sumMonthly(active);
+    sum.usage = active.filter(function (a) { return a.cost.kind === 'usage'; });
+    sum.unknown = active.filter(function (a) { return a.cost.kind === 'unknown'; });
+    return sum;
+  }
+
+  // Everything that deserves a second look but is not written down as an open item.
+  function worthALook() {
+    var items = [], mentioned = {};
+    inv.openItems.forEach(function (item) {
+      if (!item.done) idsOf(item.text).forEach(function (id) { mentioned[id] = true; });
+    });
+    inv.connections.forEach(function (c) {
+      if (c.broad && !c.removed && !mentioned[c.id]) {
+        items.push({ ref: c.id, title: connTitle(c), note: t('broadAccess', { scope: c.scope }) });
+      }
+    });
+    inv.keys.forEach(function (k) {
+      var due = !k.removed && dueText(k.expires, 'expires');
+      if (due) items.push({ ref: refOf(k.id), title: t('keyTitle', { account: nameOf(k.account), name: k.name }), note: due });
+    });
+    inv.accounts.forEach(function (a) {
+      if (a.removed) return;
+      if (a.cost.kind === 'unknown' && !mentioned[a.id]) items.push({ ref: a.id, title: a.name, note: t('costUnknown') });
+      var due = dueText(a.renews, 'renews');
+      if (due) items.push({ ref: a.id, title: a.name, note: due });
+    });
+    return items;
+  }
+
+  function chipFor(a) {
+    if (a.removed) return '';
+    if (a.pending) return t('chipPending');
+    if (waitingOf(a.id).length) return t('chipWaiting');
+    if (inv.keys.some(function (k) { return k.account === a.id && !k.removed && isSoon(k.expires); })) return t('chipKeyExpiring');
+    if (isSoon(a.renews)) return t('chipRenewsSoon');
+    return '';
+  }
+
+  function initials(name) {
+    var words = (name || '?').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/);
+    return (words.length > 1 ? words[0].charAt(0) + words[1].charAt(0) : words[0].charAt(0)).toUpperCase();
+  }
+
+  function serversOf(accountId) {
+    return inv.servers.filter(function (s) { return s.account === accountId; });
+  }
+  function shownApps(s) {
+    return s.apps.filter(function (app) { return state.showPast || !app.removed; });
+  }
+  // "Coolify 4 at `coolify.example.com`" -> "Coolify 4"
+  function panelName(s) {
+    return (s.panel || '').replace(/`/g, '').replace(/\s+(at|on|unter|auf|sur|en)\s+.*$/i, '').trim();
+  }
+
+  function visible() {
+    var showPast = state.showPast;
+    var accounts = inv.accounts.filter(function (a) { return showPast || !a.removed; });
+    var servers = inv.servers.filter(function (s) { return showPast || !s.removed; });
+    var ids = {};
+    accounts.forEach(function (a) { ids[a.id] = 'A'; });
+    // Servers stand in the account column, so for wiring purposes they count as accounts.
+    servers.forEach(function (s) { ids[s.id] = 'A'; });
+    inv.projects.forEach(function (p) { ids[p.id] = 'P'; });
+    return {
+      ids: ids,
+      accounts: accounts,
+      servers: servers,
+      projects: inv.projects,
+      uses: inv.uses.filter(function (u) {
+        return ids[u.account] && ids[u.project] && !u.viaServer && (showPast || !u.removed);
+      }),
+      hosts: inv.hosts.filter(function (x) { return ids[x.server] && ids[x.project] && (showPast || !x.removed); }),
+      conns: inv.connections.filter(function (c) {
+        return ids[c.from] && ids[c.to] && c.from !== c.to && (showPast || !c.removed);
+      })
+    };
+  }
+
+  // --- Diagram -------------------------------------------------------------
+
+  function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+  // Gives each same-column arc its own lane so arcs never sit on top of each other.
+  function assignLanes(arcs) {
+    var lanes = [];
+    arcs.slice().sort(function (a, b) { return (a.hi - a.lo) - (b.hi - b.lo); }).forEach(function (arc) {
+      var lane = 0;
+      while (lanes[lane] && lanes[lane].some(function (iv) { return arc.lo <= iv[1] && arc.hi >= iv[0]; })) lane++;
+      (lanes[lane] = lanes[lane] || []).push([arc.lo, arc.hi]);
+      arc.lane = lane;
+    });
+    return lanes.length;
+  }
+  function bulge(lane) { return COMPACT ? 28 + lane * 18 : 46 + lane * 30; }
+  // Distance from the node edge to the centre of an arc's label: on the arc, but never over the node.
+  function tagOffset(e) { return Math.max(0.75 * bulge(e.lane), e.tagW / 2 + 8); }
+  function arcSpace(arcs) {
+    if (!arcs.length) return 0;
+    var reach = 0;
+    arcs.forEach(function (e) { reach = Math.max(reach, COMPACT ? 0.75 * bulge(e.lane) : tagOffset(e) + e.tagW / 2); });
+    return reach + 4;
+  }
+
+  function serverIcon() {
+    return svg('svg', { viewBox: '0 0 16 16', width: 16, height: 16 },
+      svg('rect', { x: 1.5, y: 2, width: 13, height: 5, rx: 1.5 }),
+      svg('rect', { x: 1.5, y: 9, width: 13, height: 5, rx: 1.5 }),
+      svg('circle', { cx: 4.5, cy: 4.5, r: 0.9 }),
+      svg('circle', { cx: 4.5, cy: 11.5, r: 0.9 }));
+  }
+
+  function renderBoard() {
+    var canvas = $('#canvas');
+    canvas.textContent = '';
+    var v = visible();
+    var W = Math.max($('#board').clientWidth, 340);
+    // Below 600px the diagram drops avatars, costs and labels so both columns fit on a phone.
+    COMPACT = W < 600;
+    NODE_H = COMPACT ? 54 : 62;
+    GAP = COMPACT ? 10 : 14;
+    var HEAD = COMPACT ? 40 : 46, APP_H = COMPACT ? 24 : 26, IND = COMPACT ? 10 : 20, SGAP = 6;
+    canvas.classList.toggle('is-compact', COMPACT);
+
+    // The right column holds groups: an account, followed by the servers rented from it.
+    // Groups are ordered by the average position of the projects that use them: fewer crossing wires.
+    var pIndex = {};
+    v.projects.forEach(function (p, i) { pIndex[p.id] = i; });
+    var shown = {};
+    v.accounts.forEach(function (a) { shown[a.id] = true; });
+    var groups = v.accounts.map(function (a) {
+      return { lead: a, kind: 'A', servers: v.servers.filter(function (s) { return s.account === a.id; }) };
+    }).concat(v.servers.filter(function (s) { return !shown[s.account]; }).map(function (s) {
+      return { lead: s, kind: 'S', servers: [] };
+    }));
+    groups.forEach(function (g) {
+      var members = [g.lead.id].concat(g.servers.map(function (s) { return s.id; }));
+      var idx = v.uses.filter(function (u) { return members.indexOf(u.account) > -1; })
+        .concat(v.hosts.filter(function (x) { return members.indexOf(x.server) > -1; }))
+        .map(function (u) { return pIndex[u.project]; });
+      g.mean = idx.length ? idx.reduce(function (x, y) { return x + y; }, 0) / idx.length : Infinity;
+    });
+    groups.sort(function (x, y) {
+      if (x.mean !== y.mean) return x.mean < y.mean ? -1 : 1;
+      if (x.kind !== y.kind) return x.kind === 'A' ? -1 : 1;
+      return numOf(x.lead.id) - numOf(y.lead.id);
+    });
+
+    var serverH = function (s) {
+      var n = shownApps(s).length;
+      return HEAD + n * APP_H + (n ? 5 : 0);
+    };
+
+    // Vertical positions first; horizontal ones depend on how many arc lanes are needed.
+    var pos = {}, y = TOP, nested = [];
+    groups.forEach(function (g, gi) {
+      if (gi) y += GAP;
+      if (g.kind === 'A') {
+        pos[g.lead.id] = { kind: 'A', y: y, h: NODE_H };
+        y += NODE_H;
+      } else {
+        pos[g.lead.id] = { kind: 'S', y: y, h: serverH(g.lead) };
+        y += pos[g.lead.id].h;
+      }
+      g.servers.forEach(function (s) {
+        y += SGAP;
+        pos[s.id] = { kind: 'S', y: y, h: serverH(s), indent: true };
+        nested.push({ server: s.id, account: g.lead.id });
+        y += pos[s.id].h;
+      });
+    });
+    var rightH = y - TOP;
+    var colH = function (n) { return n ? n * NODE_H + (n - 1) * GAP : 0; };
+    var innerH = Math.max(rightH, colH(v.projects.length), NODE_H);
+    var H = TOP + innerH + BOTTOM;
+
+    var step = innerH / Math.max(v.projects.length, 1);
+    v.projects.forEach(function (p, i) {
+      pos[p.id] = { kind: 'P', y: TOP + step * i + (step - NODE_H) / 2, h: NODE_H };
+    });
+    var centerY = function (id) { return pos[id].y + pos[id].h / 2; };
+
+    var edges = v.uses.map(function (u) {
+      return { kind: 'use', from: u.project, to: u.account, fromSide: 'R', toSide: 'L', removed: u.removed,
+        color: inv.byId[u.project].data.color };
+    });
+    // A project on a server is wired to the row of its app, not to the server as a whole.
+    v.hosts.forEach(function (x) {
+      var s = inv.byId[x.server].data;
+      var row = shownApps(s).indexOf(x.app);
+      edges.push({ kind: 'use', from: x.project, to: x.server, fromSide: 'R', toSide: 'L', removed: x.removed,
+        color: inv.byId[x.project].data.color, fixedTo: true, toY: pos[x.server].y + HEAD + row * APP_H + APP_H / 2 });
+    });
+    var arcsRight = [], arcsLeft = [];
+    v.conns.forEach(function (c) {
+      var text = c.type || c.id;
+      var e = { kind: 'conn', id: c.id, from: c.from, to: c.to, removed: c.removed, broad: c.broad,
+        tagText: text, tagW: Math.max(44, text.length * 6.6 + 20) };
+      var pair = v.ids[c.from] + v.ids[c.to];
+      if (pair === 'AA' || pair === 'PP') {
+        e.arc = pair === 'AA' ? 'R' : 'L';
+        e.fromSide = e.toSide = e.arc;
+        e.lo = Math.min(centerY(c.from), centerY(c.to));
+        e.hi = Math.max(centerY(c.from), centerY(c.to));
+        (pair === 'AA' ? arcsRight : arcsLeft).push(e);
+      } else {
+        e.fromSide = v.ids[c.from] === 'A' ? 'L' : 'R';
+        e.toSide = v.ids[c.to] === 'A' ? 'L' : 'R';
+      }
+      edges.push(e);
+    });
+    assignLanes(arcsRight);
+    assignLanes(arcsLeft);
+    var spaceRight = arcSpace(arcsRight), spaceLeft = arcSpace(arcsLeft);
+
+    var pw = clamp(W * 0.25, 170, 250), aw = clamp(W * 0.4, 250, 380);
+    if (COMPACT) {
+      pw = clamp(W * 0.3, 96, 150);
+      aw = Math.max(150, W - 2 * PAD - spaceLeft - spaceRight - pw - 36);
+    }
+    var px = PAD + spaceLeft, ax = W - PAD - spaceRight - aw;
+    Object.keys(pos).forEach(function (id) {
+      var p = pos[id];
+      p.x = p.kind === 'P' ? px : ax + (p.indent ? IND : 0);
+      p.w = p.kind === 'P' ? pw : aw - (p.indent ? IND : 0);
+    });
+
+    // Spread the wire endpoints along each node edge instead of bundling them in one point.
+    var ports = {};
+    edges.forEach(function (e) {
+      ['from', 'to'].forEach(function (end) {
+        if (end === 'to' && e.fixedTo) return;
+        var key = e[end] + e[end + 'Side'];
+        var other = end === 'from' ? (e.fixedTo ? e.toY : centerY(e.to)) : centerY(e.from);
+        (ports[key] = ports[key] || []).push({ edge: e, end: end, other: other });
+      });
+    });
+    Object.keys(ports).forEach(function (key) {
+      var list = ports[key].sort(function (a, b) { return a.other - b.other; });
+      list.forEach(function (port, i) {
+        var p = pos[port.edge[port.end]];
+        port.edge[port.end + 'Y'] = p.y + p.h * (i + 1) / (list.length + 1);
+      });
+    });
+
+    canvas.style.height = H + 'px';
+    var root = svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true' });
+    var defs = svg('defs');
+    ['access', 'warn', 'gone'].forEach(function (name) {
+      defs.append(svg('marker', {
+        id: 'arrow-' + name, viewBox: '0 0 10 10', refX: 9, refY: 5,
+        markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto'
+      }, svg('path', { d: 'M0 0.5 L10 5 L0 9.5 z', class: 'arrow-' + name })));
+    });
+    root.append(defs);
+
+    // A bracket from each account down to the servers rented from it.
+    drawn.trees = nested.map(function (n) {
+      var a = pos[n.account], s = pos[n.server], x = ax + IND / 2, ty = s.y + HEAD / 2;
+      var el = svg('path', {
+        class: 'tree' + (inv.byId[n.server].data.removed ? ' is-removed' : ''),
+        d: 'M' + x + ' ' + (a.y + a.h) + ' V' + (ty - 6) + ' Q' + x + ' ' + ty + ' ' + (x + 6) + ' ' + ty + ' H' + (ax + IND)
+      });
+      root.append(el);
+      return { el: el, server: n.server, account: n.account };
+    });
+
+    var pointOf = function (e, end) {
+      var p = pos[e[end]];
+      return { x: e[end + 'Side'] === 'R' ? p.x + p.w : p.x, y: e[end + 'Y'] };
+    };
+    // Wires first, connections on top, labels last so no wire runs across one.
+    var tags = [];
+    edges.sort(function (a, b) { return (a.kind === 'conn') - (b.kind === 'conn'); }).forEach(function (e) {
+      var a = pointOf(e, 'from'), b = pointOf(e, 'to'), d, tagX, tagY = (a.y + b.y) / 2;
+      if (e.arc) {
+        var out = (e.arc === 'R' ? 1 : -1) * bulge(e.lane);
+        d = 'M' + a.x + ' ' + a.y + ' C' + (a.x + out) + ' ' + a.y + ' ' + (b.x + out) + ' ' + b.y + ' ' + b.x + ' ' + b.y;
+        tagX = a.x + (e.arc === 'R' ? 1 : -1) * tagOffset(e);
+      } else {
+        var mid = (a.x + b.x) / 2;
+        d = 'M' + a.x + ' ' + a.y + ' C' + mid + ' ' + a.y + ' ' + mid + ' ' + b.y + ' ' + b.x + ' ' + b.y;
+        tagX = mid;
+      }
+      var flags = (e.removed ? ' is-removed' : '') + (e.broad && !e.removed ? ' is-broad' : '');
+      var g = svg('g', { class: 'edge ' + e.kind + flags });
+      var line = svg('path', { class: 'line', d: d });
+      g.append(line);
+      if (e.kind === 'use') {
+        g.style.setProperty('--pc', e.color);
+      } else {
+        var c = inv.byId[e.id].data;
+        line.setAttribute('marker-end', 'url(#arrow-' + (e.removed ? 'gone' : e.broad ? 'warn' : 'access') + ')');
+        g.setAttribute('data-select', e.id);
+        var tip = svg('title');
+        tip.textContent = connTitle(c) + (c.type ? ' (' + c.type + ')' : '');
+        g.append(tip, svg('path', { class: 'hit', d: d }));
+        var text = svg('text', { x: tagX, y: tagY });
+        text.textContent = e.tagText;
+        e.tagEl = svg('g', { class: 'edge-tag' + flags },
+          svg('rect', { x: tagX - e.tagW / 2, y: tagY - 11, width: e.tagW, height: 22, rx: 11 }), text);
+        tags.push(e.tagEl);
+      }
+      e.el = g;
+      root.append(g);
+    });
+    tags.forEach(function (tag) { root.append(tag); });
+    canvas.append(root);
+
+    canvas.append(h('span', { class: 'col-title', style: 'left:' + px + 'px' }, t('colProjects')));
+    canvas.append(h('span', { class: 'col-title', style: 'left:' + ax + 'px' },
+      t(v.servers.length ? 'colAccountsServers' : 'colAccounts')));
+
+    var place = function (id) {
+      var p = pos[id];
+      return 'left:' + p.x + 'px;top:' + p.y + 'px;width:' + p.w + 'px;height:' + p.h + 'px';
+    };
+    v.projects.forEach(function (p) {
+      var domain = (p.meta.filter(function (m) { return /^domain$/i.test(m.key); })[0] || {}).value || '';
+      canvas.append(h('button', {
+        type: 'button', class: 'node node-project', 'data-select': p.id,
+        style: place(p.id) + ';--pc:' + p.color, title: p.name
+      }, h('span', null,
+        h('span', { class: 'node-name' }, p.name),
+        domain && h('span', { class: 'node-sub' }, domain.replace(/`/g, '')))));
+    });
+    v.accounts.forEach(function (a) {
+      var chip = chipFor(a);
+      canvas.append(h('button', {
+        type: 'button', class: 'node node-account' + (a.removed ? ' is-removed' : ''), 'data-select': a.id,
+        style: place(a.id), title: a.name + (a.login ? ' (' + a.login + ')' : '')
+      },
+      h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(a.name)),
+      h('span', null,
+        h('span', { class: 'node-name' }, a.name),
+        a.login && h('span', { class: 'node-sub' }, a.login)),
+      h('span', { class: 'node-side' },
+        h('span', { class: 'node-cost' + (a.cost.kind === 'unknown' && !a.removed ? ' is-unknown' : '') },
+          a.removed ? t('removed') : costLabel(a, true)),
+        chip && h('span', { class: 'chip' }, chip))));
+    });
+    v.servers.forEach(function (s) {
+      var apps = shownApps(s);
+      var sub = [panelName(s), s.address].filter(Boolean).join(' · ');
+      var list = h('span', { class: 'apps' });
+      apps.forEach(function (app) {
+        var color = app.projects.length && inv.byId[app.projects[0]] ? inv.byId[app.projects[0]].data.color : '';
+        list.append(h('span', { class: 'srv-app' + (app.removed ? ' is-removed' : '') + (color ? '' : ' is-infra'), style: color ? '--pc:' + color : null },
+          h('span', { class: 'app-dot', 'aria-hidden': 'true' }),
+          h('span', { class: 'app-url' }, app.url && !/^(–|-|—|internal|intern)/i.test(app.url) ? app.url : app.name),
+          h('span', { class: 'app-name' }, app.url && !/^(–|-|—|internal|intern)/i.test(app.url) ? app.name : t('internalApp'))));
+      });
+      canvas.append(h('button', {
+        type: 'button', class: 'node node-server' + (s.removed ? ' is-removed' : ''), 'data-select': s.id,
+        style: place(s.id) + ';--head:' + HEAD + 'px;--app:' + APP_H + 'px',
+        title: s.name + (s.address ? ' (' + s.address + ')' : '')
+      },
+      h('span', { class: 'server-head' },
+        h('span', { class: 'server-icon', 'aria-hidden': 'true' }, serverIcon()),
+        h('span', null,
+          h('span', { class: 'node-name' }, s.name),
+          sub && h('span', { class: 'node-sub' }, sub)),
+        s.removed ? h('span', { class: 'node-cost' }, t('removed')) : null),
+      apps.length ? list : null));
+    });
+
+    drawn.edges = edges;
+    $('#legend-broad').hidden = !v.conns.some(function (c) { return c.broad && !c.removed; });
+    applyFocus();
+  }
+
+  function applyFocus() {
+    var id = state.hover || state.selected;
+    var canvas = $('#canvas');
+    var entry = id && inv.byId[id];
+    // Pointing at an account also lights up the servers rented from it.
+    var related = {};
+    if (id) related[id] = true;
+    if (entry && entry.kind === 'A') serversOf(id).forEach(function (s) { related[s.id] = true; });
+    var hot = {};
+    Object.keys(related).forEach(function (k) { hot[k] = true; });
+    drawn.edges.forEach(function (e) {
+      e.hot = !!id && (e.id === id || !!related[e.from] || !!related[e.to]);
+      if (e.hot) { hot[e.from] = true; hot[e.to] = true; }
+      e.el.classList.toggle('is-hot', e.hot);
+      if (e.tagEl) e.tagEl.classList.toggle('is-hot', e.id === id);
+    });
+    // A lit server keeps the account it belongs to visible.
+    (drawn.trees || []).forEach(function (tr) {
+      if (hot[tr.server]) hot[tr.account] = true;
+    });
+    (drawn.trees || []).forEach(function (tr) {
+      tr.el.classList.toggle('is-hot', !!hot[tr.server] && !!hot[tr.account]);
+    });
+    canvas.classList.toggle('is-focusing', !!id);
+    canvas.querySelectorAll('.node').forEach(function (node) {
+      var nodeId = node.getAttribute('data-select');
+      node.classList.toggle('is-hot', !!hot[nodeId]);
+      node.classList.toggle('is-selected', nodeId === state.selected);
+    });
+  }
+
+  // --- Detail panel --------------------------------------------------------
+
+  function fact(dl, name, value) {
+    if (!value) return;
+    dl.append(h('dt', null, name), h('dd', null, typeof value === 'string' ? inline(value) : value));
+  }
+
+  // One list row: a title, an optional note after it, and muted detail lines.
+  function row(opts) {
+    var inner = opts.ref
+      ? h('button', { type: 'button', 'data-select': opts.ref })
+      : h('div', { class: 'static' });
+    inner.append(h('span', { class: 'row-title' },
+      opts.dot && h('span', { class: 'swatch', style: '--pc:' + opts.dot }),
+      inline(opts.title, !!opts.ref),
+      opts.note && h('span', { class: 'sub' }, ' · ', inline(opts.note, !!opts.ref))));
+    (opts.lines || []).forEach(function (line) {
+      if (!line[1]) return;
+      inner.append(h('span', { class: 'row-line' + (line[2] ? ' is-warn' : '') }, inline(line[1], !!opts.ref)));
+    });
+    return h('li', null, inner);
+  }
+
+  function section(panel, title, items) {
+    if (!items.length) return;
+    var ul = h('ul', { class: 'rows' });
+    items.forEach(function (item) { ul.append(item); });
+    panel.append(h('h3', null, title), ul);
+  }
+
+  function linkTo(id) {
+    return h('button', { type: 'button', class: 'textlink', 'data-select': id }, nameOf(id));
+  }
+  function linkList(ids) {
+    var span = h('span');
+    ids.forEach(function (id, i) { span.append(i ? ', ' : '', inv.byId[id] ? linkTo(id) : id); });
+    return span;
+  }
+
+  function sinceText(w) {
+    var date = dateIn(w.since), days = daysUntil(w.since);
+    if (!date) return w.since;
+    return date + (days !== null && days <= 0 && !w.resolved ? ' (' + t('days', { n: -days }) + ')' : '');
+  }
+  function isLate(w) { var d = daysUntil(w.followUp); return d !== null && d < 0; }
+  function followText(w) {
+    return w.followUp ? t(isLate(w) ? 'followUpLate' : 'followUp', { date: w.followUp }) : '';
+  }
+  function whenLine(w) {
+    return h('span', { class: 'when' },
+      h('span', null, t('since', { date: sinceText(w) })),
+      w.followUp && ' · ',
+      w.followUp && h('span', { class: isLate(w) ? 'is-late' : null }, followText(w)));
+  }
+
+  function waitingCallout(w) {
+    return h('div', { class: 'callout' },
+      h('strong', null, t('waitingOn', { name: nameOf(w.account) })),
+      h('span', null, inline(w.what)),
+      whenLine(w),
+      w.blocks && h('span', { class: 'when' }, t('blocks') + ' ', inline(w.blocks)));
+  }
+
+  // A key shows its name and expiry; the rest opens on demand.
+  function keyRow(k, withAccount) {
+    var soon = !k.removed && isSoon(k.expires);
+    var status = k.removed ? statusText(k.status) : k.expires ? t('expiresOn', { date: k.expires }) : '';
+    var dl = h('dl', { class: 'facts' });
+    fact(dl, t('fType'), k.type);
+    fact(dl, t('fScope'), k.scope);
+    fact(dl, t('fUsedIn'), withAccount ? '' : k.usedIn);
+    fact(dl, t('fEnv'), k.env);
+    fact(dl, t('fStoredIn'), k.secret);
+    fact(dl, t('fCreated'), k.created);
+    return h('li', null, h('details', { class: 'more' },
+      h('summary', null,
+        h('span', { class: 'row-title' }, inline((withAccount ? nameOf(k.account) + ' ' : '') + k.name)),
+        status && h('span', { class: 'row-line' + (soon ? ' is-warn' : '') }, status)),
+      dl));
+  }
+
+  function connRows(list) {
+    return list.map(function (c) {
+      return row({ ref: c.id, title: connTitle(c), note: [c.type, c.removed ? statusText(c.status) : ''].filter(Boolean).join(', ') });
+    });
+  }
+
+  function panelHead(title, sub, color, chip, chipGone) {
+    return h('div', { class: 'panel-head' },
+      h('button', { type: 'button', class: 'textlink back', 'data-select': '' }, t('backToOverview')),
+      h('h2', null,
+        color && h('span', { class: 'swatch', style: '--pc:' + color }),
+        h('span', null, title),
+        chip && h('span', { class: 'chip' + (chipGone ? ' is-gone' : '') }, chip)),
+      sub && h('p', { class: 'lead' }, inline(sub)));
+  }
+
+  // --- Teardown ------------------------------------------------------------
+  // Works out what has to be undone, in order, when a project or an account goes away.
+
+  function metaValue(p, key) {
+    var m = p.meta.filter(function (x) { return x.key.toLowerCase() === key; })[0];
+    return m ? m.value : '';
+  }
+  function projectsUsing(accountId) {
+    return inv.uses.filter(function (u) { return u.account === accountId && !u.removed; })
+      .map(function (u) { return u.project; });
+  }
+  function names(ids) { return ids.map(nameOf).join(', '); }
+  // For a project that uses an account only through a server: "hetzner-1".
+  function viaText(u) {
+    if (!u.viaServer) return '';
+    return inv.hosts.filter(function (x) { return x.project === u.project && accountOfServer(inv, x.server) === u.account; })
+      .map(function (x) { return nameOf(x.server); }).filter(function (n, i, all) { return all.indexOf(n) === i; }).join(', ');
+  }
+  function resourcesOf(text) { return (text || '').split(/\s*;\s*/).filter(Boolean); }
+  function resKey(text) { return text.toLowerCase().replace(/[`"“”']/g, '').replace(/\s+/g, ' ').trim(); }
+  function typeSuffix(c) { return c.type ? ' (' + c.type + ')' : ''; }
+
+  function keyStep(k) {
+    var projects = idsOf(k.usedIn).filter(function (id) { return id.charAt(0) === 'P'; });
+    return {
+      title: t('stepDeleteKey', { account: nameOf(k.account), key: k.name }),
+      note: k.env && (projects.length
+        ? t('removeEnvFrom', { env: k.env, where: names(projects) })
+        : t('removeEnvAny', { env: k.env }))
+    };
+  }
+  function revokeStep(c) {
+    return { title: t('stepRevoke', { from: nameOf(c.from), to: nameOf(c.to), type: typeSuffix(c) }), where: c.revoke };
+  }
+  function closeStep(a) {
+    var notes = [];
+    if (a.cost.kind === 'fixed') notes.push(t('cancelPlan', { cost: costLabel(a, false) }));
+    if (a.cost.kind === 'usage') notes.push(t('usageCharges'));
+    if (a.cost.kind === 'unknown') notes.push(t('checkPlan'));
+    if (dateIn(a.renews)) notes.push(t('renewsOn', { date: dateIn(a.renews) }));
+    if (a.secret && !/^no /i.test(a.secret)) notes.push(t('removeLogin', { where: a.secret }));
+    return { title: t('stepClose', { account: a.name }), note: notes.join(' ') };
+  }
+  // "https://api.example.com/" -> "api.example.com"; "internal (port 5432)" -> ""
+  function hostOf(url) {
+    var m = /^(?:[a-z]+:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})(?=[\/:]|$)/i.exec((url || '').trim());
+    return m ? m[1].toLowerCase() : '';
+  }
+  function appLabel(app) { return hostOf(app.url) ? app.name + ' (' + hostOf(app.url) + ')' : app.name; }
+  function serverStep(s, skip) {
+    var rest = s.apps.filter(function (app) { return !app.removed && (!skip || skip.indexOf(app) < 0); }).map(function (app) { return app.name; });
+    return {
+      title: t('stepDeleteServer', { server: s.name }),
+      where: s.account && inv.byId[s.account] ? t('inAccount', { account: nameOf(s.account) }) : '',
+      note: rest.length ? t('goesWith', { apps: rest.join(', ') }) : ''
+    };
+  }
+  function savings(accounts) {
+    var sum = sumMonthly(accounts);
+    return sum.text ? t('saves', { amount: sum.text }) : '';
+  }
+
+  function teardownProject(p) {
+    var pid = p.id, steps = [], listed = {}, closing = [];
+    var uses = inv.uses.filter(function (u) { return u.project === pid && !u.removed; });
+    uses.forEach(function (u) {
+      if (!projectsUsing(u.account).filter(function (x) { return x !== pid; }).length) closing.push(inv.byId[u.account].data);
+    });
+    // Apps this project runs on servers, and servers nothing else needs once they are gone.
+    var appSteps = [], dropping = [], dnsHosts = [];
+    inv.servers.forEach(function (s) {
+      if (s.removed) return;
+      var mine = s.apps.filter(function (app) { return !app.removed && app.projects.indexOf(pid) > -1; });
+      if (!mine.length) return;
+      var where = panelName(s) ? t('inAccount', { account: panelName(s) }) : '';
+      mine.forEach(function (app) {
+        var rest = app.projects.filter(function (x) { return x !== pid; });
+        if (rest.length) {
+          appSteps.push({ title: t('stepNarrowApp', { project: p.name, app: app.name, server: s.name }), where: where,
+            note: t('keepApp', { names: names(rest) }) });
+        } else {
+          appSteps.push({ title: t('stepDeleteApp', { app: appLabel(app), server: s.name }), where: where });
+          if (hostOf(app.url)) dnsHosts.push(hostOf(app.url));
+        }
+      });
+      var needed = s.apps.some(function (app) { return !app.removed && app.projects.some(function (x) { return x !== pid; }); });
+      if (!needed) dropping.push({ server: s, mine: mine });
+    });
+    var isClosing = function (id) {
+      return closing.some(function (a) { return a.id === id; }) || dropping.some(function (x) { return x.server.id === id; });
+    };
+
+    // 1. Access that exists for this project. A connection other projects still need is narrowed, not revoked.
+    inv.connections.forEach(function (c) {
+      if (c.removed || !(c.projects.indexOf(pid) > -1 || c.from === pid || c.to === pid)) return;
+      listed[c.id] = true;
+      var rest = c.projects.filter(function (x) { return x !== pid; });
+      if (rest.length) {
+        steps.push({
+          title: t('stepNarrow', { project: p.name, from: nameOf(c.from), to: nameOf(c.to), type: typeSuffix(c) }),
+          where: c.revoke,
+          note: t('keepConn', { names: names(rest) })
+        });
+      } else {
+        steps.push(revokeStep(c));
+      }
+    });
+    // Accounts that are about to be closed may still be connected to services that stay.
+    inv.connections.forEach(function (c) {
+      if (c.removed || listed[c.id] || !(isClosing(c.from) || isClosing(c.to))) return;
+      listed[c.id] = true;
+      steps.push(revokeStep(c));
+    });
+
+    // 2. Keys and tokens.
+    inv.keys.forEach(function (k) {
+      if (k.removed || idsOf(k.usedIn).indexOf(pid) < 0) return;
+      var rest = idsOf(k.usedIn).filter(function (x) { return x.charAt(0) === 'P' && x !== pid; });
+      if (rest.length) {
+        steps.push({ title: t('stepCheckKey', { account: nameOf(k.account), key: k.name }),
+          note: t('checkKeyNote', { names: names(rest), project: p.name }) });
+      } else {
+        steps.push(keyStep(k));
+      }
+    });
+
+    // 3. Apps on servers, then servers that are left with nothing to do.
+    appSteps.forEach(function (st) { steps.push(st); });
+    dropping.forEach(function (x) { steps.push(serverStep(x.server, x.mine)); });
+
+    // 4. What this project created inside accounts that stay. Resources other projects share are left alone.
+    uses.forEach(function (u) {
+      if (isClosing(u.account) || !u.row || u.viaServer) return;
+      var shared = {};
+      inv.uses.forEach(function (o) {
+        if (o.account === u.account && o.project !== pid && !o.removed && o.row) {
+          resourcesOf(o.row.resources).forEach(function (r) { shared[resKey(r)] = true; });
+        }
+      });
+      var own = resourcesOf(u.row.resources).filter(function (r) { return !shared[resKey(r)]; });
+      if (own.length) {
+        steps.push({ title: t('stepDeleteIn', { account: nameOf(u.account), items: own.join('; ') }),
+          note: t('keepAccount', { names: names(projectsUsing(u.account).filter(function (x) { return x !== pid; })) }) });
+      }
+    });
+
+    // 5. Domain and the hostnames of deleted apps.
+    var domain = metaValue(p, 'domain');
+    var dns = uses.filter(function (u) { return u.row && /\bdns\b/i.test(u.row.purpose); })[0];
+    var dnsWhere = dns ? t('inAccount', { account: nameOf(dns.account) }) : '';
+    if (domain) steps.push({ title: t('stepDns', { domain: domain }), where: dnsWhere });
+    var bare = hostOf(domain.replace(/`/g, ''));
+    dnsHosts.forEach(function (host, i) {
+      if (host !== bare && dnsHosts.indexOf(host) === i) steps.push({ title: t('stepDnsHost', { host: host }), where: dnsWhere });
+    });
+
+    // 6. Requests still open with a provider.
+    inv.waiting.forEach(function (w) {
+      if (!w.resolved && idsOf(w.blocks).indexOf(pid) > -1) {
+        steps.push({ title: t('stepWithdrawAt', { account: nameOf(w.account), what: w.what }) });
+      }
+    });
+
+    // 7. Accounts nothing else uses.
+    closing.forEach(function (a) { steps.push(closeStep(a)); });
+
+    return { steps: steps, intro: savings(closing), name: p.name };
+  }
+
+  function teardownAccount(a) {
+    var steps = [];
+    var users = projectsUsing(a.id);
+    if (users.length) {
+      steps.push({ title: t('stepReplace', { account: a.name, names: names(users) }), note: t('breaksNote'), warn: true });
+    }
+    var servers = serversOf(a.id).filter(function (s) { return !s.removed; });
+    var mine = function (id) { return id === a.id || servers.some(function (s) { return s.id === id; }); };
+    inv.connections.forEach(function (c) {
+      if (!c.removed && (mine(c.from) || mine(c.to))) steps.push(revokeStep(c));
+    });
+    inv.keys.forEach(function (k) { if (!k.removed && k.account === a.id) steps.push(keyStep(k)); });
+    servers.forEach(function (s) { steps.push(serverStep(s)); });
+    waitingOf(a.id).forEach(function (w) { steps.push({ title: t('stepWithdraw', { what: w.what }) }); });
+    steps.push(closeStep(a));
+    return { steps: steps, intro: savings([a]), name: a.name };
+  }
+
+  function teardownServer(s) {
+    var steps = [], hosts = [];
+    s.apps.forEach(function (app) {
+      if (app.removed) return;
+      if (app.projects.length) {
+        steps.push({ title: t('stepMoveApp', { app: appLabel(app), names: names(app.projects) }), note: t('breaksNote'), warn: true });
+      }
+      if (hostOf(app.url) && hosts.indexOf(hostOf(app.url)) < 0) hosts.push(hostOf(app.url));
+    });
+    inv.connections.forEach(function (c) {
+      if (!c.removed && (c.from === s.id || c.to === s.id)) steps.push(revokeStep(c));
+    });
+    steps.push(serverStep(s, s.apps));
+    // DNS sits wherever the projects on this server keep theirs.
+    var users = [];
+    s.apps.forEach(function (app) { users = users.concat(app.projects); });
+    var dns = inv.uses.filter(function (u) { return users.indexOf(u.project) > -1 && u.row && /\bdns\b/i.test(u.row.purpose); })[0];
+    hosts.forEach(function (host) {
+      steps.push({ title: t('stepDnsHost', { host: host }), where: dns ? t('inAccount', { account: nameOf(dns.account) }) : '' });
+    });
+    var a = s.account && inv.byId[s.account] ? inv.byId[s.account].data : null, closes = false;
+    if (a && !a.removed) {
+      var others = serversOf(a.id).some(function (x) { return x.id !== s.id && !x.removed; });
+      var direct = inv.uses.some(function (u) { return u.account === a.id && !u.removed && !u.viaServer; });
+      closes = !others && !direct;
+      if (closes) steps.push(closeStep(a));
+    }
+    return { steps: steps, intro: closes ? savings([a]) : '', name: s.name };
+  }
+
+  function teardownBlock(title, plan) {
+    var ol = h('ol', { class: 'steps' });
+    plan.steps.forEach(function (s) {
+      ol.append(h('li', null,
+        h('span', { class: 'step-title' }, inline(s.title)),
+        s.where && h('span', { class: 'where' }, inline(s.where)),
+        s.note && h('span', { class: 'where' + (s.warn ? ' is-warn' : '') }, inline(s.note))));
+    });
+    return h('details', { class: 'teardown' },
+      h('summary', null, title),
+      plan.intro && h('p', { class: 'lead' }, plan.intro),
+      ol,
+      h('p', { class: 'hint' }, t('hint', { name: plan.name })));
+  }
+
+  // --- Panel views ---------------------------------------------------------
+
+  function renderPanel() {
+    var panel = $('#panel');
+    panel.textContent = '';
+    panel.scrollTop = 0;
+    var entry = state.selected && inv.byId[state.selected];
+    if (!entry) return renderOverview(panel);
+    var d = entry.data, dl = h('dl', { class: 'facts' });
+    var connsOf = inv.connections.filter(function (c) {
+      return (c.from === d.id || c.to === d.id || c.projects.indexOf(d.id) > -1) && (state.showPast || !c.removed);
+    });
+
+    if (entry.kind === 'A') {
+      panel.append(panelHead(d.name, [d.login, d.removed ? '' : costLabel(d, false)].filter(Boolean).join(' · '), null,
+        d.removed ? t('chipRemoved') : d.pending ? t('chipPending') : '', d.removed));
+      waitingOf(d.id).forEach(function (w) { panel.append(waitingCallout(w)); });
+      panel.append(dl);
+      fact(dl, t('fStatus'), d.removed ? statusText(d.status) : '');
+      fact(dl, t('fRenews'), d.renews);
+      fact(dl, t('fLogin'), d.secret);
+      fact(dl, t('fTerms'), d.terms);
+
+      section(panel, t('hUsedIn'), inv.uses.filter(function (u) {
+        return u.account === d.id && (state.showPast || !u.removed || d.removed);
+      }).map(function (u) {
+        var r = u.row || {};
+        return row({ ref: u.project, dot: inv.byId[u.project].data.color, title: nameOf(u.project), note: r.purpose || viaText(u),
+          lines: [['', r.resources], ['', r.removed ? statusText(r.status) : '']] });
+      }));
+      section(panel, t('hServers'), serversOf(d.id).filter(function (s) { return state.showPast || !s.removed || d.removed; })
+        .map(function (s) {
+          return row({ ref: s.id, title: s.name, note: [panelName(s), s.address].filter(Boolean).join(', '),
+            lines: [['', shownApps(s).map(function (app) { return hostOf(app.url) || app.name; }).join(', ')],
+              ['', s.removed ? statusText(s.status) : '']] });
+        }));
+      section(panel, t('hKeys'), keysOf(d.id).map(function (k) { return keyRow(k, false); }));
+      section(panel, t('hConnections'), connRows(connsOf));
+      if (state.showPast) {
+        section(panel, t('hEarlier'), inv.waiting.filter(function (w) { return w.account === d.id && w.resolved; })
+          .map(function (w) { return row({ title: w.what, lines: [['', statusText(w.status)]] }); }));
+      }
+      if (!d.removed) panel.append(teardownBlock(t('removeAccount'), teardownAccount(d)));
+    } else if (entry.kind === 'P') {
+      panel.append(panelHead(d.name, metaValue(d, 'domain'), d.color));
+      inv.waiting.forEach(function (w) {
+        if (!w.resolved && idsOf(w.blocks).indexOf(d.id) > -1) panel.append(waitingCallout(w));
+      });
+      panel.append(dl);
+      d.meta.forEach(function (m) { if (m.key.toLowerCase() !== 'domain') fact(dl, m.key, m.value); });
+
+      section(panel, t('hAccounts'), inv.uses.filter(function (u) {
+        return u.project === d.id && (state.showPast || !u.removed);
+      }).map(function (u) {
+        var r = u.row || {};
+        return row({ ref: u.account, title: nameOf(u.account), note: r.purpose || viaText(u),
+          lines: [['', r.resources], ['', u.removed ? statusText(r.status || 'removed') : '']] });
+      }));
+      section(panel, t('hRunsOn'), inv.hosts.filter(function (x) {
+        return x.project === d.id && (state.showPast || !x.removed);
+      }).map(function (x) {
+        return row({ ref: x.server, title: hostOf(x.app.url) || x.app.name, note: hostOf(x.app.url) ? x.app.name : t('internalApp'),
+          lines: [['', nameOf(x.server)], ['', x.app.runs], ['', x.removed ? statusText(x.app.status) : '']] });
+      }));
+      section(panel, t('hKeys'), inv.keys.filter(function (k) {
+        return idsOf(k.usedIn).indexOf(d.id) > -1 && (state.showPast || !k.removed);
+      }).map(function (k) { return keyRow(k, true); }));
+      section(panel, t('hConnections'), connRows(connsOf));
+      var plan = teardownProject(d);
+      if (plan.steps.length) panel.append(teardownBlock(t('removeProject'), plan));
+    } else if (entry.kind === 'S') {
+      panel.append(panelHead(d.name,
+        [d.account && inv.byId[d.account] ? t('serverAt', { account: nameOf(d.account) }) : '', d.address].filter(Boolean).join(' · '),
+        null, d.removed ? t('chipRemoved') : '', d.removed));
+      panel.append(dl);
+      fact(dl, t('fStatus'), d.removed ? statusText(d.status) : '');
+      d.meta.forEach(function (m) {
+        if (!/^(account|provider|hosted at|address|ip|host|status)$/i.test(m.key)) fact(dl, m.key, m.value);
+      });
+      section(panel, t('hApps'), shownApps(d).map(function (app) {
+        var first = app.projects[0] && inv.byId[app.projects[0]];
+        return row({ ref: first ? app.projects[0] : '', dot: first ? first.data.color : '',
+          title: hostOf(app.url) || app.name, note: hostOf(app.url) ? app.name : t('internalApp'),
+          lines: [['', app.runs], ['', app.projects.length ? names(app.projects) : ''], ['', app.removed ? statusText(app.status) : '']] });
+      }));
+      section(panel, t('hConnections'), connRows(connsOf));
+      if (!d.removed) panel.append(teardownBlock(t('removeServer'), teardownServer(d)));
+    } else {
+      panel.append(panelHead(connTitle(d), d.type, null,
+        d.removed ? t('chipRemoved') : d.broad ? t('chipBroad') : '', d.removed), dl);
+      fact(dl, t('fStatus'), d.removed ? statusText(d.status) : '');
+      fact(dl, t('fScope'), d.scope);
+      fact(dl, t('fFor'), d.projects.length ? linkList(d.projects) : '');
+      fact(dl, t('fRevokeAt'), d.revoke);
+      fact(dl, t('fSince'), d.since);
+      panel.append(h('p', { class: 'between' }, linkTo(d.from), t('hasAccessTo'), linkTo(d.to)));
+    }
+  }
+
+  function renderOverview(panel) {
+    panel.append(h('h2', null, t('overview')), h('p', { class: 'lead' }, t('overviewLead')));
+
+    var waiting = inv.waiting.filter(function (w) { return !w.resolved; });
+    var todo = inv.openItems.filter(function (item) { return !item.done; });
+    var look = worthALook();
+
+    section(panel, t('hWaiting'), waiting.map(function (w) {
+      return row({
+        ref: refOf(w.account), title: nameOf(w.account),
+        lines: [['', w.what], ['', t('since', { date: sinceText(w) }) + (w.followUp ? ' · ' + followText(w) : ''), isLate(w)]]
+      });
+    }));
+    section(panel, t('hTodo'), todo.map(function (item) {
+      var ref = idsOf(item.text).map(refOf).filter(Boolean)[0] || '';
+      return row({ ref: ref, title: item.text });
+    }));
+    section(panel, t('hLook'), look.map(function (item) {
+      return row({ ref: item.ref, title: item.title, lines: [['', item.note, true]] });
+    }));
+    if (!waiting.length && !todo.length && !look.length) {
+      panel.append(h('h3', null, t('hTodo')), h('p', { class: 'none' }, t('nothingOpen')));
+    }
+    section(panel, t('hAccess'), connRows(inv.connections.filter(function (c) {
+      return state.showPast || !c.removed;
+    })));
+  }
+
+  // --- Page ----------------------------------------------------------------
+
+  function renderSummary() {
+    var tot = totals();
+    var summary = $('#summary');
+    summary.textContent = '';
+    var cell = function (term, value, note, warn) {
+      summary.append(h('div', { class: warn ? 'is-warn' : null },
+        h('dt', null, term), h('dd', null, value, note && h('small', null, note))));
+    };
+    var active = inv.accounts.filter(function (a) { return !a.removed; });
+    var keys = inv.keys.filter(function (k) { return !k.removed; });
+    var servers = inv.servers.filter(function (x) { return !x.removed; });
+    var waiting = inv.waiting.filter(function (w) { return !w.resolved; });
+    var todo = inv.openItems.filter(function (i) { return !i.done; });
+    var extra = [tot.usage.length && t('nUsage', { n: tot.usage.length }), tot.unknown.length && t('nUnknown', { n: tot.unknown.length })]
+      .filter(Boolean).join(', ');
+
+    var notes = [extra && t('plusExtra', { list: extra }), tot.converted && inv.rateText && t('rateNote', { rate: inv.rateText })];
+    cell(t('sFixed'), tot.text || t('none'), notes.filter(Boolean).join(' · '));
+    cell(t('sAccounts'), String(active.length),
+      t('inProjects', { n: inv.projects.length }) + (keys.length ? ', ' + t('nKeys', { n: keys.length }) : '') +
+      (servers.length ? ', ' + t('nServers', { n: servers.length }) : ''));
+    cell(t('sWaiting'), String(waiting.length),
+      waiting.map(function (w) { return nameOf(w.account); }).join(', '), waiting.length > 0);
+    cell(t('sTodo'), String(todo.length), '');
+  }
+
+  function renderAll() {
+    var hasPast = inv.accounts.some(function (a) { return a.removed; }) ||
+      inv.connections.some(function (c) { return c.removed; }) ||
+      inv.keys.some(function (k) { return k.removed; }) ||
+      inv.uses.some(function (u) { return u.removed; }) ||
+      inv.servers.some(function (x) { return x.removed || x.apps.some(function (app) { return app.removed; }); }) ||
+      inv.waiting.some(function (w) { return w.resolved; });
+
+    // The file's own title, unless it is the standard English one.
+    $('#title').textContent = inv.title && !/^account (&|and) api inventory$/i.test(inv.title) ? inv.title : t('appTitle');
+    $('#meta').textContent = [inv.updated && t('lastUpdated', { date: inv.updated }), state.source && t('source', { source: state.source })]
+      .filter(Boolean).join(' ');
+    var note = state.example ? t('exampleNote') : state.note;
+    $('#note').textContent = note;
+    $('#note').hidden = !note;
+
+    $('#past-toggle').hidden = !hasPast;
+    $('#legend-past').hidden = !(hasPast && state.showPast);
+    $('#open-btn').hidden = false;
+    $('#summary').hidden = false;
+    $('#workspace').hidden = false;
+    $('#empty').hidden = true;
+
+    renderSummary();
+    renderBoard();
+    renderPanel();
+  }
+
+  // options.note is a line shown under the title; options.example shows the translated example-data note.
+  function load(markdown, source, options) {
+    options = options || {};
+    var parsed = parseInventory(markdown);
+    if (!parsed.accounts.length && !parsed.projects.length) {
+      var text = $('#empty-text');
+      text.textContent = t('badFile');
+      text.classList.add('error');
+      if (inv) $('#meta').textContent = text.textContent;
+      return;
+    }
+    inv = parsed;
+    state.selected = null;
+    state.hover = null;
+    state.source = source || '';
+    state.note = options.note || '';
+    state.example = !!options.example;
+    // Deep link: ACCOUNTS.html#A-01 opens with that entry selected.
+    var wanted = decodeURIComponent(location.hash.slice(1));
+    wanted = parsed.byId[wanted] ? wanted : parsed.owner[wanted];
+    if (wanted) {
+      state.selected = wanted;
+      if (parsed.byId[wanted].data.removed) state.showPast = $('#show-past').checked = true;
+    }
+    renderAll();
+  }
+
+  function select(id) {
+    state.selected = id && inv.byId[id] ? id : null;
+    state.hover = null;
+    renderPanel();
+    applyFocus();
+  }
+
+  function readFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () { load(String(reader.result), file.name); };
+    reader.readAsText(file);
+  }
+
+  document.addEventListener('click', function (event) {
+    if (!inv) return;
+    var target = event.target.closest('[data-select]');
+    if (target) select(target.getAttribute('data-select'));
+    else if (event.target.closest('#canvas')) select(null);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && inv && state.selected) select(null);
+  });
+
+  // Hovering a node, an arrow or a row in the panel previews its highlight in the diagram.
+  ['#canvas', '#panel'].forEach(function (sel) {
+    var el = $(sel);
+    el.addEventListener('mouseover', function (event) {
+      var target = event.target.closest('[data-select]');
+      var id = (target && target.getAttribute('data-select')) || null;
+      if (id !== state.hover) { state.hover = id; applyFocus(); }
+    });
+    el.addEventListener('mouseleave', function () {
+      if (state.hover) { state.hover = null; applyFocus(); }
+    });
+  });
+
+  $('#show-past').addEventListener('change', function (event) {
+    state.showPast = event.target.checked;
+    if (state.selected && inv.byId[state.selected].data.removed && !state.showPast) state.selected = null;
+    $('#legend-past').hidden = !state.showPast;
+    renderBoard();
+    renderPanel();
+  });
+
+  var fileInput = $('#file-input');
+  $('#choose-btn').addEventListener('click', function () { fileInput.click(); });
+  $('#open-btn').addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function () { readFile(fileInput.files[0]); fileInput.value = ''; });
+
+  var dragDepth = 0;
+  window.addEventListener('dragenter', function (event) {
+    event.preventDefault();
+    dragDepth++;
+    document.body.classList.add('is-dragging');
+  });
+  window.addEventListener('dragleave', function () {
+    if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('is-dragging'); }
+  });
+  window.addEventListener('dragover', function (event) { event.preventDefault(); });
+  window.addEventListener('drop', function (event) {
+    event.preventDefault();
+    dragDepth = 0;
+    document.body.classList.remove('is-dragging');
+    readFile(event.dataTransfer.files[0]);
+  });
+
+  var frame = 0;
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () {
+      if (!inv) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(renderBoard);
+    }).observe($('#board'));
+  }
+
+  var embedded = null;
+  try { embedded = JSON.parse($('#inventory-data').textContent); } catch (error) { embedded = null; }
+  applyStaticText();
+  var picker = $('#lang');
+  Object.keys(LANGS).forEach(function (code) {
+    picker.append(h('option', { value: code }, LANGS[code]));
+  });
+  picker.value = lang;
+  var currencyPicker = $('#currency');
+  currencyPicker.value = displayCurrency();
+  picker.addEventListener('change', function () {
+    lang = picker.value;
+    try { localStorage.setItem(LANG_KEY, lang); } catch (error) { /* the choice just is not remembered */ }
+    currencyPicker.value = displayCurrency();
+    applyStaticText();
+    if (inv) renderAll();
+  });
+  currencyPicker.addEventListener('change', function () {
+    currencyPref = currencyPicker.value;
+    try { localStorage.setItem(CURRENCY_KEY, currencyPref); } catch (error) { /* not remembered */ }
+    if (inv) renderAll();
+  });
+
+  if (embedded && embedded.markdown) load(embedded.markdown, embedded.source, { note: embedded.note, example: embedded.example });
+
+  // Links such as ACCOUNTS.html#K-01 also work while the page is open.
+  window.addEventListener('hashchange', function () {
+    if (!inv) return;
+    var id = decodeURIComponent(location.hash.slice(1));
+    id = inv.byId[id] ? id : inv.owner[id];
+    if (id) select(id);
+  });
+})();
+</script>
+</body>
+</html>
