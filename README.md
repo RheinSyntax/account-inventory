@@ -45,13 +45,11 @@ Inventory: added A-05 Stripe and C-03 Stripe → P-01 acme-shop (webhook).
 
 As a plugin, the commands carry the prefix `account-inventory:`. Plain sentences work too: "I created a GitHub token called acme-blog-publish", "We use the ElevenLabs voice Aria", "Still waiting for the voice clone approval", "We no longer use Mailgun".
 
-<img src="docs/remove-project.png" alt="The removal checklist for a project in the viewer" width="360" align="right">
-
 ### Clean exits
 
-Shutting down one of two apps that deploy from GitHub? The checklist tells you to remove that repository from the app's access and to keep the app, because the other project still needs it. It does the same for keys, DNS zones, plans and servers that are shared: the shop's API on your Coolify box goes, with its DNS record, while the server stays because the blog's analytics still run there. Claude does not delete or cancel anything on its own.
+Shutting down one of two apps that deploy from GitHub? The checklist tells you to remove that repository from the app's access and to keep the app, because the other project still needs it. It does the same for keys, DNS zones, plans and servers that are shared: the blog's analytics on your Coolify box go, with their DNS record, while the server stays because the shop's API still runs there. Claude does not delete or cancel anything on its own.
 
-<br clear="right">
+<img src="docs/remove-project.png" alt="The 12 steps for removing acme-blog, grouped by service. GitHub, the Coolify server, Render and Cloudflare stay because acme-shop still uses them; ElevenLabs and Resend are closed.">
 
 ## Private by design
 

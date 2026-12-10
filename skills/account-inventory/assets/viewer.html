@@ -1477,7 +1477,8 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
   }
 
   // Fixed costs in the display currency; the keywords free, usage-based and unknown are translated.
-  function costLabel(a, short) {
+  // inText: for a sentence, "$5/month (Starter)" instead of "$5/month · Starter".
+  function costLabel(a, short, inText) {
     if (a.cost.kind === 'unknown') return t('costUnknown');
     var rest = a.cost.raw.replace(/^(free|usage-based)\s*/i, '');
     if (a.cost.kind === 'free') return short ? t('free') : (t('free') + ' ' + rest).trim();
@@ -1491,6 +1492,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       var o = a.cost.amounts[a.cost.original];
       parts.push(t('billedAs', { amount: perText({ cur: a.cost.original, amount: o.amount, period: o.period }) }));
     }
+    if (inText) return parts.join(', ') + (a.cost.plan ? ' (' + a.cost.plan + ')' : '');
     if (a.cost.plan) parts.push(a.cost.plan);
     return parts.join(' · ');
   }
@@ -2054,7 +2056,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
   }
   function closeStep(a) {
     var notes = [];
-    if (a.cost.kind === 'fixed') notes.push(t('cancelPlan', { cost: costLabel(a, false) }));
+    if (a.cost.kind === 'fixed') notes.push(t('cancelPlan', { cost: costLabel(a, false, true) }));
     if (a.cost.kind === 'usage') notes.push(t('usageCharges'));
     if (a.cost.kind === 'unknown') notes.push(t('checkPlan'));
     if (dateIn(a.renews)) notes.push(t('renewsOn', { date: dateIn(a.renews) }));
@@ -2171,7 +2173,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     if (domain) steps.push({ title: t('stepDns', { domain: domain }), where: dnsWhere });
     var bare = hostOf(domain.replace(/`/g, ''));
     dnsHosts.forEach(function (host, i) {
-      if (host !== bare && dnsHosts.indexOf(host) === i) steps.push({ title: t('stepDnsHost', { host: host }), where: dnsWhere });
+      if (host !== bare && dnsHosts.indexOf(host) === i) steps.push({ title: t('stepDnsHost', { host: '`' + host + '`' }), where: dnsWhere });
     });
 
     // 6. Requests still open with a provider.
@@ -2223,7 +2225,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     s.apps.forEach(function (app) { users = users.concat(app.projects); });
     var dns = inv.uses.filter(function (u) { return users.indexOf(u.project) > -1 && u.row && /\bdns\b/i.test(u.row.purpose); })[0];
     hosts.forEach(function (host) {
-      steps.push({ title: t('stepDnsHost', { host: host }), where: dns ? t('inAccount', { account: nameOf(dns.account) }) : '' });
+      steps.push({ title: t('stepDnsHost', { host: '`' + host + '`' }), where: dns ? t('inAccount', { account: nameOf(dns.account) }) : '' });
     });
     var a = s.account && inv.byId[s.account] ? inv.byId[s.account].data : null, closes = false;
     if (a && !a.removed) {
