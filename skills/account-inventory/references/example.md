@@ -92,6 +92,15 @@ Account: A-10 Hetzner · Plan: CX22 (2 vCPU, 4 GB RAM), Falkenstein · Address: 
 | W-01 | A-05 Stripe | identity verification for payouts: approved | 2026-04-10 | 2026-04-17 | P-01 acme-shop: live payments | resolved (2026-04-12) |
 | W-02 | A-09 ElevenLabs | approval of the professional voice clone "Acme narrator" (request #48213) | 2026-11-10 | 2026-11-24 | P-02 acme-blog: posts use the stock voice "Aria" until then | waiting |
 
+## Backlog
+
+| ID | Project | Topic | Added | Status |
+|---|---|---|---|---|
+| B-01 | P-01 acme-shop | admin page for orders | 2026-10-20 | done (2026-11-10) |
+| B-02 | P-02 acme-blog | RSS feed | 2026-11-03 | open |
+| B-03 | P-01 acme-shop | nightly backup of the Postgres database | 2026-11-12 | open |
+| B-04 | P-01 acme-shop | invoice PDFs in the customer account | 2026-11-14 | open |
+
 ## Open items
 
 - [ ] A-02 OpenAI: add terms link and confirm the monthly spend

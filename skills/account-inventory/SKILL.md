@@ -1,11 +1,11 @@
 ---
 name: account-inventory
-description: Maintains a central inventory file (ACCOUNTS.md) of every external account, API and service used across the user's projects - what it is for, what it costs, which keys and tokens exist, which resources were chosen inside it (voices, models, price IDs, buckets), which apps and subdomains run on which server, what is still waiting on the provider, and which services have access to each other - without ever storing secrets. Use this proactively during any coding work whenever an external service, API, SDK, API key or token, credential environment variable, hosting, domain, database, OAuth app, webhook or service-to-service connection is added, changed or removed, and whenever the user mentions signing up for, connecting or cancelling a service, creating a token, or waiting for an approval from a provider, even if they never mention the inventory. Also use it to scan a project for services, to answer what is being paid for or what has access to what, and to show the inventory as a diagram.
+description: Maintains a central inventory file (ACCOUNTS.md) of every external account, API and service across the user's projects - purpose, cost, keys and tokens, resources chosen inside a service (voices, models, price IDs), apps and subdomains on servers, requests waiting on a provider and connections between services - plus a dated backlog of what the user put off for later, never storing secrets. Use it proactively during any coding work whenever an external service, API, SDK, key or token, credential env variable, hosting, domain, database, OAuth app, webhook or service connection is added, changed or removed; when the user signs up for, connects or cancels a service, creates a token or waits on a provider; and when the user postpones a feature or task ("backups later", "I'll do that another time"), even if they never mention the inventory. Also use it to scan a project, answer what is paid for, what has access to what or what is still open, and show the inventory as a diagram.
 ---
 
 # Account inventory
 
-Keep one Markdown file that answers, at any time: **which accounts exist, which projects use them, which keys and tokens were issued, what was configured inside each service, what they cost, what is still pending with a provider, and which services are connected to each other.**
+Keep one Markdown file that answers, at any time: **which accounts exist, which projects use them, which keys and tokens were issued, what was configured inside each service, what they cost, what is still pending with a provider, which services are connected to each other, and what the user put off for later.**
 
 People lose track of this quickly. Six months after a project ships, nobody remembers which email address the hosting account was registered with, which voice ID the text-to-speech calls use, what that token named "test" is for, or which third-party app still has write access to every repository. The inventory is only trustworthy if it is updated at the moment something changes, which is why this skill runs alongside normal coding work instead of waiting to be asked.
 
@@ -55,6 +55,7 @@ Update the inventory without asking for permission as soon as any of the followi
 - a connection between services (see "Connections")
 - the user says they signed up for, upgraded, downgraded, connected or cancelled something
 - the user is waiting for something from a provider: an approval, a verification, a quota increase, a reply from support
+- the user puts a feature or task off for later ("backups later", "I'll do the admin page another time"), or something from the backlog gets done (see "Backlog")
 
 Nothing is ever deleted. When a service, key or connection goes away, set its status to `removed (YYYY-MM-DD)` and keep the entry and its ID. The history of what once had access is part of the value.
 
@@ -72,6 +73,7 @@ Every entry gets a permanent ID so references are unambiguous:
 | `C-` | Connection between two accounts, or between an account and a project | `C-01` |
 | `S-` | Server or VPS, with the apps and URLs running on it | `S-01` |
 | `W-` | Something being waited on from a provider | `W-01` |
+| `B-` | A feature or task the user put off for later | `B-01` |
 
 - Two accounts at the same service (say a personal and a company GitHub account) get two different `A-` IDs.
 - A new ID is the highest existing number for that prefix plus one, two digits with a leading zero (three digits from 100).
@@ -80,7 +82,7 @@ Every entry gets a permanent ID so references are unambiguous:
 
 ## File format
 
-The file has a fixed structure because a viewer parses it (see "Show the inventory as a diagram"). Keep the section headings, column names, ID prefixes and the keywords `active`, `pending`, `removed`, `waiting`, `resolved`, `free`, `usage-based` and `unknown` exactly as written here, in English. Free-text cells (purpose, scope, notes) can be in the user's language, written with its own letters (ä, ö, ü, ß, é), never ASCII stand-ins such as ae, oe, ue or ss.
+The file has a fixed structure because a viewer parses it (see "Show the inventory as a diagram"). Keep the section headings, column names, ID prefixes and the keywords `active`, `pending`, `removed`, `waiting`, `resolved`, `open`, `done`, `dropped`, `free`, `usage-based` and `unknown` exactly as written here, in English. Free-text cells (purpose, scope, notes) can be in the user's language, written with its own letters (ä, ö, ü, ß, é), never ASCII stand-ins such as ae, oe, ue or ss.
 
 ```markdown
 # Account & API inventory
@@ -132,6 +134,12 @@ Account: A-10 Hetzner · Address: `203.0.113.10` · Panel: Coolify 4 at `coolify
 | ID | Account | Waiting for | Since | Follow up | Blocks | Status |
 |---|---|---|---|---|---|---|
 | W-01 | A-09 ElevenLabs | approval of the professional voice clone "Acme narrator" | YYYY-MM-DD | YYYY-MM-DD | P-02 acme-blog: posts use the stock voice until then | waiting |
+
+## Backlog
+
+| ID | Project | Topic | Added | Status |
+|---|---|---|---|---|
+| B-01 | P-01 acme-shop | nightly backup of the Postgres database | YYYY-MM-DD | open |
 
 ## Open items
 
@@ -277,16 +285,29 @@ If the account cannot be used at all until the provider acts, set the account's 
 
 When work touches an account whose waiting entry is past its follow-up date, mention it once in the closing line.
 
+## Backlog
+
+While coding, the user often says that something will come later: "backups later", "I'll do the admin page another time", "skip tests for now". Record each of these under `Backlog`, so nothing that was put off gets lost.
+
+- **Topic:** a few words in the user's language saying *what* is open, not how to build it (`nightly backup of the Postgres database`). One row per topic.
+- **Project:** the `P-` project it belongs to, or `–`.
+- **Added:** today's date.
+- **Status:** `open`. When the topic gets built in a later session, set `done (YYYY-MM-DD)`; when the user decides against it, `dropped (YYYY-MM-DD)`. Rows stay.
+
+Add a row only when the user postpones something, or agrees when you suggest leaving it for later. Do not turn your own ideas or ordinary next steps into backlog entries. Before adding, check whether the topic is already open for that project. When the user asks what is still open, answer from this list.
+
+`Backlog` is the user's list of features and tasks. `Open items` is about gaps in the inventory itself (an unknown cost, a missing terms link). Keep them apart.
+
 ## Updating the inventory
 
 1. Identify the project: `name` from `package.json`, `pyproject.toml` or `composer.json`, otherwise the repository folder name. If it is not in the inventory yet, give it a new `P-` ID and a section under Projects.
 2. Read the inventory. If the account, key, connection or waiting entry already exists, update it under its existing ID instead of adding a duplicate. An account already listed for another project just gets the new project added.
 3. Add or update the row in the project's table, including `Resources`.
 4. Update the Accounts table: all projects in `Used in`, all `C-` IDs in `Connections`, plus cost, renewal and terms.
-5. Add or update rows in Keys & tokens, Connections, Servers and Waiting on.
+5. Add or update rows in Keys & tokens, Connections, Servers, Waiting on and Backlog.
 6. Fill in what can be found (see "Where the numbers come from"); write `unknown` and add an open item for the rest. Tick off or remove open items that are now resolved.
 7. Run `scripts/update_costs.py` if a Cost cell changed, and set `Last updated` to today's date.
-8. End the response with one short line saying what changed, for example `Inventory: added K-04 ElevenLabs API key and voice "Aria" for P-02 acme-blog.` Ask nothing, except for the name of a key the user has just created.
+8. End the response with one short line saying what changed, for example `Inventory: added K-04 ElevenLabs API key and voice "Aria" for P-02 acme-blog.` or `Inventory: B-03 nightly backup is on the backlog of P-01 acme-shop.` Ask nothing, except for the name of a key the user has just created.
 
 ## Scan existing repositories (on request)
 
@@ -300,6 +321,6 @@ When the user wants to see or visualize the inventory, build the viewer:
 python3 scripts/build_viewer.py
 ```
 
-Run it from this skill's directory, or call it by its full path. It reads the inventory (same path rules as above, or pass a path as the first argument), writes a self-contained `ACCOUNTS.html` next to it and opens it in the browser. The page shows projects, accounts, servers with their apps and URLs, and connections as a diagram. Figures at the top (fixed cost, projects, accounts, keys and secrets, servers) each open a list, a path above the side panel shows where the user is, and every project, account and server has a removal checklist. It works offline and sends nothing anywhere.
+Run it from this skill's directory, or call it by its full path. It reads the inventory (same path rules as above, or pass a path as the first argument), writes a self-contained `ACCOUNTS.html` next to it and opens it in the browser. The page shows projects, accounts, servers with their apps and URLs, and connections as a diagram. Figures at the top (fixed cost, projects, accounts, keys and secrets, servers, backlog) each open a list, a path above the side panel shows where the user is, and every project, account and server has a removal checklist. It works offline and sends nothing anywhere.
 
 If Python is not available, open `assets/viewer.html` in a browser and tell the user to drop their inventory file onto the page.

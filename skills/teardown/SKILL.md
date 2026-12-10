@@ -85,6 +85,7 @@ When the user says they are done (with all or some steps), update the inventory 
 
 - set the status of everything that was removed to `removed (YYYY-MM-DD)` (for a whole server, add `· Status: removed (YYYY-MM-DD)` to the line under its heading), and narrow the `Scope` and `Project` cells of connections that were only narrowed
 - keep all IDs and rows; nothing is deleted from the file
+- when a whole project goes away, set its `open` backlog topics to `dropped (YYYY-MM-DD)`
 - add an open item for every step that was skipped or postponed
 - recompute `Recurring cost (known)` and set `Last updated`
 

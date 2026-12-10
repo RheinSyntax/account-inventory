@@ -30,4 +30,9 @@
 | ID | Account | Waiting for | Since | Follow up | Blocks | Status |
 |---|---|---|---|---|---|---|
 
+## Backlog
+
+| ID | Project | Topic | Added | Status |
+|---|---|---|---|---|
+
 ## Open items

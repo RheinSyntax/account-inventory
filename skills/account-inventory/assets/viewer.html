@@ -446,14 +446,14 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var NODE_H = 62, GAP = 14, TOP = 50, BOTTOM = 6, PAD = 2, COMPACT = false;
   var PROJECT_COLORS = ['#2563eb', '#0b7f62', '#c2410c', '#7c3aed', '#be185d', '#0e7490', '#a16207', '#4d5b6b'];
-  var ID = /\b[APCKWS]-\d+\b/;
-  var IDS = /\b[APCKWS]-\d+\b/g;
+  var ID = /\b[APCKWSB]-\d+\b/;
+  var IDS = /\b[APCKWSB]-\d+\b/g;
 
   var inv = null;
   var drawn = { edges: [] };
   // trail is the path shown above the panel: entry IDs and list views such as "view:keys".
   var state = { selected: null, view: null, trail: [], hover: null, showPast: false, source: '' };
-  var VIEWS = { costs: 'sFixed', projects: 'colProjects', accounts: 'sAccounts', keys: 'kKeys', servers: 'hServers' };
+  var VIEWS = { costs: 'sFixed', projects: 'colProjects', accounts: 'sAccounts', keys: 'kKeys', servers: 'hServers', backlog: 'kBacklog' };
 
   function $(sel) { return document.querySelector(sel); }
 
@@ -604,6 +604,12 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       hFree: 'Free',
       hUnknownCost: 'Cost unknown',
       nothingHere: 'Nothing here yet.',
+      kBacklog: 'Backlog',
+      backlogLead: 'What you put off for later. Claude adds it while you code.',
+      backlogEmpty: 'Nothing yet. Say something like “backups later” while you code and it shows up here.',
+      addedOn: 'added {date}',
+      latestTopic: 'latest: {topic}',
+      noProject: 'No project',
       internalApp: 'not public',
       removeServer: 'Remove this server',
       stepDeleteApp: 'Delete {app} on {server}',
@@ -615,7 +621,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       stepMoveApp: 'Move or shut down {app}, used by {names}',
       serverAt: 'Server at {account}',
       st_active: 'active', st_pending: 'pending', st_removed: 'removed', st_revoked: 'revoked',
-      st_expired: 'expired', st_deleted: 'deleted', st_waiting: 'waiting', st_resolved: 'resolved'
+      st_expired: 'expired', st_deleted: 'deleted', st_waiting: 'waiting', st_resolved: 'resolved', st_open: 'open', st_done: 'done', st_dropped: 'dropped'
     },
 
     de: {
@@ -754,6 +760,12 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       hFree: 'Kostenlos',
       hUnknownCost: 'Kosten unbekannt',
       nothingHere: 'Hier ist noch nichts.',
+      kBacklog: 'Offene Themen',
+      backlogLead: 'Was du auf später verschoben hast. Claude trägt es beim Programmieren ein.',
+      backlogEmpty: 'Noch nichts. Sag beim Programmieren zum Beispiel „Backups mache ich später“, dann steht es hier.',
+      addedOn: 'eingetragen am {date}',
+      latestTopic: 'zuletzt: {topic}',
+      noProject: 'Ohne Projekt',
       internalApp: 'nicht öffentlich',
       removeServer: 'Diesen Server entfernen',
       stepDeleteApp: '{app} auf {server} löschen',
@@ -765,7 +777,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       stepMoveApp: '{app} umziehen oder abschalten, genutzt von {names}',
       serverAt: 'Server bei {account}',
       st_active: 'aktiv', st_pending: 'ausstehend', st_removed: 'entfernt', st_revoked: 'widerrufen',
-      st_expired: 'abgelaufen', st_deleted: 'gelöscht', st_waiting: 'wartet', st_resolved: 'erledigt'
+      st_expired: 'abgelaufen', st_deleted: 'gelöscht', st_waiting: 'wartet', st_resolved: 'erledigt', st_open: 'offen', st_done: 'erledigt', st_dropped: 'verworfen'
     },
 
     fr: {
@@ -904,6 +916,12 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       hFree: 'Gratuits',
       hUnknownCost: 'Coût inconnu',
       nothingHere: 'Rien pour l’instant.',
+      kBacklog: 'Pour plus tard',
+      backlogLead: 'Ce que vous avez remis à plus tard. Claude l’ajoute pendant que vous codez.',
+      backlogEmpty: 'Rien pour l’instant. Dites par exemple « les sauvegardes, plus tard » pendant que vous codez, et cela apparaîtra ici.',
+      addedOn: 'ajouté le {date}',
+      latestTopic: 'dernier : {topic}',
+      noProject: 'Sans projet',
       internalApp: 'non public',
       removeServer: 'Supprimer ce serveur',
       stepDeleteApp: 'Supprimer {app} sur {server}',
@@ -915,7 +933,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       stepMoveApp: 'Déplacer ou arrêter {app}, utilisée par {names}',
       serverAt: 'Serveur chez {account}',
       st_active: 'actif', st_pending: 'pas encore actif', st_removed: 'supprimé', st_revoked: 'révoqué',
-      st_expired: 'expiré', st_deleted: 'supprimé', st_waiting: 'en attente', st_resolved: 'résolu'
+      st_expired: 'expiré', st_deleted: 'supprimé', st_waiting: 'en attente', st_resolved: 'résolu', st_open: 'ouvert', st_done: 'fait', st_dropped: 'abandonné'
     },
 
     es: {
@@ -1054,6 +1072,12 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       hFree: 'Gratis',
       hUnknownCost: 'Coste desconocido',
       nothingHere: 'Nada por ahora.',
+      kBacklog: 'Pendientes',
+      backlogLead: 'Lo que dejaste para más tarde. Claude lo anota mientras programas.',
+      backlogEmpty: 'Nada por ahora. Di algo como «las copias de seguridad, más tarde» mientras programas y aparecerá aquí.',
+      addedOn: 'añadido el {date}',
+      latestTopic: 'último: {topic}',
+      noProject: 'Sin proyecto',
       internalApp: 'no público',
       removeServer: 'Eliminar este servidor',
       stepDeleteApp: 'Eliminar {app} en {server}',
@@ -1065,7 +1089,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       stepMoveApp: 'Mover o apagar {app}, usada por {names}',
       serverAt: 'Servidor en {account}',
       st_active: 'activo', st_pending: 'pendiente', st_removed: 'eliminado', st_revoked: 'revocado',
-      st_expired: 'caducado', st_deleted: 'eliminado', st_waiting: 'en espera', st_resolved: 'resuelto'
+      st_expired: 'caducado', st_deleted: 'eliminado', st_waiting: 'en espera', st_resolved: 'resuelto', st_open: 'abierto', st_done: 'hecho', st_dropped: 'descartado'
     }
   };
 
@@ -1096,7 +1120,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
   // Status keywords in the file are English; translate the keyword and keep the rest (dates, notes).
   function statusText(status) {
-    return (status || '').replace(/^(active|pending|removed|revoked|expired|deleted|waiting|resolved)\b/i, function (word) {
+    return (status || '').replace(/^(active|pending|removed|revoked|expired|deleted|waiting|resolved|open|done|dropped)\b/i, function (word) {
       return t('st_' + word.toLowerCase());
     });
   }
@@ -1158,7 +1182,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
   function keyOf(header) { return header.toLowerCase().replace(/[^a-z0-9]/g, ''); }
   function idOf(text) { var m = ID.exec(text || ''); return m ? m[0] : ''; }
   function idsOf(text) { return (text || '').match(IDS) || []; }
-  function nameAfterId(text) { return (text || '').replace(/^\s*[APCKWS]-\d+\s*/, '').trim(); }
+  function nameAfterId(text) { return (text || '').replace(/^\s*[APCKWSB]-\d+\s*/, '').trim(); }
   function numOf(id) { return parseInt(id.slice(2), 10) || 0; }
   function isRemoved(status) { return /^(removed|revoked|expired|deleted)/i.test(status || ''); }
 
@@ -1209,6 +1233,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
   function sectionOf(heading) {
     var t = heading.toLowerCase();
+    if (/backlog|later/.test(t)) return 'backlog';
     if (/project/.test(t)) return 'projects';
     if (/server|self-host|vps/.test(t)) return 'servers';
     if (/waiting|pending/.test(t)) return 'waiting';
@@ -1221,7 +1246,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
   function parseInventory(md) {
     var lines = md.replace(/\r\n?/g, '\n').split('\n');
-    var out = { title: '', updated: '', accounts: [], keys: [], connections: [], projects: [], servers: [], waiting: [], openItems: [] };
+    var out = { title: '', updated: '', accounts: [], keys: [], connections: [], projects: [], servers: [], waiting: [], openItems: [], backlog: [] };
     var section = '', project = null, server = null, header = null, m;
 
     lines.forEach(function (rawLine) {
@@ -1304,6 +1329,15 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
             status: status || 'active',
             removed: isRemoved(status),
             broad: /\ball\b|write|admin|full access/i.test(scope)
+          });
+        } else if (section === 'backlog' && idOf(row.id)) {
+          out.backlog.push({
+            id: idOf(row.id),
+            project: idOf(row.project),
+            topic: row.topic || row.feature || row.what || '',
+            added: row.added || row.since || '',
+            status: status || 'open',
+            done: /^(done|dropped|removed)/i.test(status)
           });
         } else if (section === 'waiting' && idOf(row.id)) {
           out.waiting.push({
@@ -1469,11 +1503,13 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     if (k) return k.name;
     var w = inv.waiting.filter(function (x) { return x.id === id; })[0];
     if (w) return t('theRequest', { account: nameOf(w.account) });
+    var b = inv.backlog.filter(function (x) { return x.id === id; })[0];
+    if (b) return b.topic;
     return '';
   }
   function human(text) {
     if (!inv) return text;
-    return text.replace(/\b([APCKWS]-\d+)\b( ?)/g, function (match, id, space, offset, whole) {
+    return text.replace(/\b([APCKWSB]-\d+)\b( ?)/g, function (match, id, space, offset, whole) {
       var name = displayName(id);
       if (!name) return match;
       var rest = whole.slice(offset + match.length).replace(/^`/, '');
@@ -2058,7 +2094,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     fact(dl, t('fCreated'), k.created);
     return h('li', null, h('details', { class: 'more' },
       h('summary', null,
-        h('span', { class: 'row-title' }, inline((withAccount ? nameOf(k.account) + ' ' : '') + k.name)),
+        h('span', { class: 'row-title' }, inline((withAccount ? accountTitle(k.account) + ' ' : '') + k.name)),
         status && h('span', { class: 'row-line' + (soon ? ' is-warn' : '') }, status)),
       dl));
   }
@@ -2382,12 +2418,15 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       });
       panel.append(dl);
       d.meta.forEach(function (m) { if (m.key.toLowerCase() !== 'domain') fact(dl, m.key, m.value); });
+      section(panel, t('kBacklog'), inv.backlog.filter(function (b) {
+        return b.project === d.id && (state.showPast || !b.done);
+      }).sort(byAdded).map(backlogRow));
 
       section(panel, t('hAccounts'), inv.uses.filter(function (u) {
         return u.project === d.id && (state.showPast || !u.removed);
       }).map(function (u) {
         var r = u.row || {};
-        return row({ ref: u.account, title: nameOf(u.account), note: r.purpose || viaText(u),
+        return row({ ref: u.account, title: accountTitle(u.account), note: r.purpose || viaText(u),
           lines: [['', r.resources], ['', u.removed ? statusText(r.status || 'removed') : '']] });
       }));
       section(panel, t('hRunsOn'), inv.hosts.filter(function (x) {
@@ -2467,10 +2506,24 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       return { project: p, rows: rows, count: Object.keys(names).length };
     }).filter(function (x) { return x.rows.length; });
   }
-  function accountRow(a, note) {
-    return row({ ref: a.id, title: a.name, note: note,
-      lines: [['', names(projectsUsing(a.id))], ['', chipFor(a), true]] });
+  // Two GitHub accounts look alike; the login tells them apart.
+  function sameName(a) {
+    return inv.accounts.filter(function (x) {
+      return x.name.toLowerCase() === a.name.toLowerCase() && (state.showPast || !x.removed);
+    }).length > 1;
   }
+  function accountTitle(id) {
+    var a = inv.byId[id] && inv.byId[id].kind === 'A' ? inv.byId[id].data : null;
+    return a && a.login && sameName(a) ? a.name + ' (' + a.login + ')' : nameOf(id);
+  }
+  function accountRow(a, note, withLogin) {
+    return row({ ref: a.id, title: a.name, note: note,
+      lines: [['', withLogin || sameName(a) ? a.login : names(projectsUsing(a.id))], ['', chipFor(a), true]] });
+  }
+  function backlogRow(b) {
+    return row({ title: b.topic, lines: [['', b.done ? statusText(b.status) : t('addedOn', { date: b.added })]] });
+  }
+  function byAdded(x, y) { return (y.added || '').localeCompare(x.added || ''); }
 
   function renderList(panel, view) {
     var head = function (title, lead) {
@@ -2487,7 +2540,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       var max = paid.length ? monthlyOf(paid[0]) : 0;
       section(panel, t('hPaid'), paid.map(function (a) {
         return row({ ref: a.id, title: a.name, note: costLabel(a, true),
-          lines: [['', names(projectsUsing(a.id))]], bar: max ? monthlyOf(a) / max : 0 });
+          lines: [['', sameName(a) ? a.login : names(projectsUsing(a.id))]], bar: max ? monthlyOf(a) / max : 0 });
       }));
       section(panel, t('hUsage'), active.filter(function (a) { return a.cost.kind === 'usage'; }).map(function (a) { return accountRow(a); }));
       section(panel, t('hUnknownCost'), active.filter(function (a) { return a.cost.kind === 'unknown'; }).map(function (a) { return accountRow(a); }));
@@ -2504,8 +2557,11 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       }));
     } else if (view === 'accounts') {
       head(t('sAccounts'));
-      section(panel, '', (state.showPast ? inv.accounts : active).map(function (a) {
-        return accountRow(a, a.removed ? t('removed') : costLabel(a, true));
+      // Sorted by name, so two accounts at the same service sit next to each other.
+      section(panel, '', (state.showPast ? inv.accounts : active).slice().sort(function (x, y) {
+        return x.name.localeCompare(y.name) || (x.login || '').localeCompare(y.login || '');
+      }).map(function (a) {
+        return accountRow(a, a.removed ? t('removed') : costLabel(a, true), true);
       }));
     } else if (view === 'keys') {
       head(t('kKeys'), t('keysLead'));
@@ -2513,7 +2569,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
         .map(function (k) { return keyRow(k, true); }));
       section(panel, t('hEnv'), envByProject().map(function (x) {
         return row({ ref: x.project.id, dot: x.project.color, title: x.project.name,
-          lines: x.rows.map(function (r) { return ['', nameOf(r.account) + ': ' + r.env]; }) });
+          lines: x.rows.map(function (r) { return ['', accountTitle(r.account) + ': ' + r.env]; }) });
       }));
     } else if (view === 'servers') {
       head(t('hServers'));
@@ -2522,6 +2578,16 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
           lines: [['', x.account && inv.byId[x.account] ? t('serverAt', { account: nameOf(x.account) }) : ''],
             ['', shownApps(x).map(function (app) { return hostOf(app.url) || app.name; }).join(', ')]] });
       }));
+    }
+    if (view === 'backlog') {
+      head(t('kBacklog'), t('backlogLead'));
+      var items = inv.backlog.filter(function (b) { return state.showPast || !b.done; });
+      inv.projects.map(function (p) {
+        return { head: h('span', null, h('span', { class: 'swatch', style: '--pc:' + p.color }), ' ', p.name),
+          items: items.filter(function (b) { return b.project === p.id; }) };
+      }).concat([{ head: t('noProject'), items: items.filter(function (b) { return !inv.byId[b.project]; }) }])
+        .forEach(function (g) { section(panel, g.head, g.items.sort(byAdded).map(backlogRow)); });
+      if (!items.length) panel.append(h('p', { class: 'none' }, t('backlogEmpty')));
     }
     if (panel.childNodes.length === before + 1) panel.append(h('p', { class: 'none' }, t('nothingHere')));
   }
@@ -2556,6 +2622,9 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       servers.forEach(function (x) { apps += x.apps.filter(function (app) { return !app.removed; }).length; });
       tile('servers', String(servers.length), t('nApps', { n: apps }));
     }
+    var open = inv.backlog.filter(function (b) { return !b.done; }).sort(byAdded);
+    var latest = open.length ? open[0].topic.replace(/`/g, '') : '';
+    tile('backlog', String(open.length), latest && t('latestTopic', { topic: latest.length > 40 ? latest.slice(0, 38) + '…' : latest }));
     summary.style.setProperty('--kpis', summary.children.length);
     summary.classList.toggle('is-odd', summary.children.length % 2 === 1);
     markKpis();
@@ -2572,7 +2641,8 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       inv.keys.some(function (k) { return k.removed; }) ||
       inv.uses.some(function (u) { return u.removed; }) ||
       inv.servers.some(function (x) { return x.removed || x.apps.some(function (app) { return app.removed; }); }) ||
-      inv.waiting.some(function (w) { return w.resolved; });
+      inv.waiting.some(function (w) { return w.resolved; }) ||
+      inv.backlog.some(function (b) { return b.done; });
 
     // The file's own title, unless it is the standard English one.
     $('#title').textContent = inv.title && !/^account (&|and) api inventory$/i.test(inv.title) ? inv.title : t('appTitle');
