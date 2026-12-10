@@ -39,7 +39,7 @@ For a **key** or a **connection**: the single revoke step, plus every project an
 
 ## 3. Write the guide
 
-Answer in the user's language. Keep it short, ordered, and concrete:
+Answer in the user's language, with its own letters (ä, ö, ü, ß, not ae, oe, ue, ss). Keep it short, ordered, and concrete:
 
 ```markdown
 ## Remove acme-blog

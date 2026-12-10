@@ -80,7 +80,7 @@ Every entry gets a permanent ID so references are unambiguous:
 
 ## File format
 
-The file has a fixed structure because a viewer parses it (see "Show the inventory as a diagram"). Keep the section headings, column names, ID prefixes and the keywords `active`, `pending`, `removed`, `waiting`, `resolved`, `free`, `usage-based` and `unknown` exactly as written here, in English. Free-text cells (purpose, scope, notes) can be in the user's language.
+The file has a fixed structure because a viewer parses it (see "Show the inventory as a diagram"). Keep the section headings, column names, ID prefixes and the keywords `active`, `pending`, `removed`, `waiting`, `resolved`, `free`, `usage-based` and `unknown` exactly as written here, in English. Free-text cells (purpose, scope, notes) can be in the user's language, written with its own letters (ä, ö, ü, ß, é), never ASCII stand-ins such as ae, oe, ue or ss.
 
 ```markdown
 # Account & API inventory
@@ -300,6 +300,6 @@ When the user wants to see or visualize the inventory, build the viewer:
 python3 scripts/build_viewer.py
 ```
 
-Run it from this skill's directory, or call it by its full path. It reads the inventory (same path rules as above, or pass a path as the first argument), writes a self-contained `ACCOUNTS.html` next to it and opens it in the browser. The page shows projects, accounts, servers with their apps and URLs, and connections as a diagram, with cost totals, keys, pending requests, open items and a removal checklist for every project and account. It works offline and sends nothing anywhere.
+Run it from this skill's directory, or call it by its full path. It reads the inventory (same path rules as above, or pass a path as the first argument), writes a self-contained `ACCOUNTS.html` next to it and opens it in the browser. The page shows projects, accounts, servers with their apps and URLs, and connections as a diagram. Figures at the top (fixed cost, projects, accounts, keys and secrets, servers) each open a list, a path above the side panel shows where the user is, and every project, account and server has a removal checklist. It works offline and sends nothing anywhere.
 
 If Python is not available, open `assets/viewer.html` in a browser and tell the user to drop their inventory file onto the page.

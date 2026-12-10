@@ -105,22 +105,40 @@ button { font: inherit; color: inherit; }
 }
 .lang:hover { border-color: var(--muted); }
 
-/* Summary */
+/* Summary: each figure opens a list in the panel */
 .summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--kpis, 4), minmax(0, 1fr));
+  gap: 1px;
   margin: 22px 0 8px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--surface);
+  background: var(--line);
   box-shadow: var(--shadow);
+  overflow: hidden;
 }
-.summary > div { min-width: 0; padding: 16px 20px; border-left: 1px solid var(--line); }
-.summary > div:first-child { border-left: 0; }
-.summary dt { font-size: 13.5px; color: var(--muted); }
-.summary dd { margin: 2px 0 0; font-size: 24px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
-.summary dd small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
-.summary .is-warn dd { color: var(--warn); }
+.kpi {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 15px 20px 16px;
+  border: 0;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kpi:hover { background: color-mix(in srgb, var(--soft) 55%, var(--surface)); }
+.kpi:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kpi[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--accent); }
+.kpi-label { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; color: var(--muted); }
+.kpi-label::after { content: "›"; color: var(--gone); }
+.kpi:hover .kpi-label, .kpi[aria-pressed="true"] .kpi-label { color: var(--accent); }
+.kpi-value { display: block; margin-top: 2px; font-size: 24px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.kpi small.is-warn { color: var(--warn); }
 
 /* Workspace: diagram + panel */
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 28px; align-items: start; }
@@ -292,7 +310,13 @@ button { font: inherit; color: inherit; }
 .panel .between { margin-top: 14px; font-size: 14px; color: var(--muted); }
 .swatch { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--pc); }
 .textlink { padding: 0; border: 0; background: none; color: var(--accent); font-size: inherit; text-align: left; cursor: pointer; }
-.back { display: block; margin-bottom: 8px; font-size: 13px; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 0 0 9px; font-size: 13px; color: var(--muted); }
+.crumbs button { max-width: 18ch; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumbs button:hover { text-decoration: underline; }
+.crumbs [aria-current] { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumbs .sep { color: var(--gone); }
+.bar { display: block; height: 4px; margin: 6px 0 2px; border-radius: 2px; background: var(--soft); }
+.bar i { display: block; height: 100%; min-width: 4px; border-radius: 2px; background: var(--accent); opacity: 0.6; }
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; margin: 12px 0 0; font-size: 14px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; }
@@ -365,9 +389,8 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
   .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .summary > div { padding: 14px 16px; }
-  .summary > div:nth-child(3) { border-left: 0; }
-  .summary > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .summary.is-odd .kpi:first-child { grid-column: 1 / -1; }
+  .kpi { padding: 13px 16px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .node, .edge, .edge-tag, .tree, details > summary::before { transition: none; }
@@ -389,12 +412,11 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
         <option value="USD">$ USD</option>
         <option value="EUR">€ EUR</option>
       </select>
-      <button class="btn" id="open-btn" type="button" hidden data-i18n="openFile">Open another file</button>
       <input type="file" id="file-input" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
     </div>
   </header>
 
-  <dl class="summary" id="summary" hidden></dl>
+  <div class="summary" id="summary" hidden></div>
 
   <main class="workspace" id="workspace" hidden>
     <div class="board" id="board">
@@ -429,7 +451,9 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
   var inv = null;
   var drawn = { edges: [] };
-  var state = { selected: null, hover: null, showPast: false, source: '' };
+  // trail is the path shown above the panel: entry IDs and list views such as "view:keys".
+  var state = { selected: null, view: null, trail: [], hover: null, showPast: false, source: '' };
+  var VIEWS = { costs: 'sFixed', projects: 'colProjects', accounts: 'sAccounts', keys: 'kKeys', servers: 'hServers' };
 
   function $(sel) { return document.querySelector(sel); }
 
@@ -448,7 +472,6 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       appTitle: 'Account inventory',
       tagline: 'Which accounts exist, what uses them, and what can reach what.',
       showPast: 'Show past entries',
-      openFile: 'Open another file',
       language: 'Language',
       diagramLabel: 'Diagram of projects, accounts and the connections between them',
       legendUse: 'project uses account',
@@ -459,7 +482,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       emptyText: 'Drop your ACCOUNTS.md anywhere on this page, or choose the file. It is read in your browser and never uploaded.',
       chooseFile: 'Choose file',
       badFile: 'That file does not look like an account inventory. It needs sections named Accounts, Connections and Projects.',
-      exampleNote: 'This page shows example data with made-up accounts. To see your own inventory, choose your ACCOUNTS.md with “Open another file”. It is read on your device and never uploaded.',
+      exampleNote: 'This page shows example data with made-up accounts. To see your own inventory, drop your ACCOUNTS.md onto this page. It is read on your device and never uploaded.',
       lastUpdated: 'Last updated {date}.',
       source: 'Source: {source}',
 
@@ -489,8 +512,6 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       sAccounts: 'Accounts',
       inProjects: function (v) { return 'in ' + v.n + (v.n === 1 ? ' project' : ' projects'); },
       nKeys: count('key', 'keys'),
-      sWaiting: 'Waiting on providers',
-      sTodo: 'To do',
 
       days: count('day', 'days'),
       daysIn: count('day', 'days'),
@@ -505,13 +526,10 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       theRequest: 'the {account} request',
 
       overview: 'Overview',
-      overviewLead: 'Select a project, an account or an arrow for details.',
-      backToOverview: 'Back to overview',
-      hWaiting: 'Waiting on providers',
-      hTodo: 'To do',
+      overviewLead: 'Select a project, an account or an arrow for details, or one of the figures at the top.',
       hLook: 'Worth a look',
       hAccess: 'Who has access to what',
-      nothingOpen: 'Nothing is open.',
+      nothingOpen: 'Nothing needs a look right now.',
       hUsedIn: 'Used in',
       hAccounts: 'Accounts',
       hKeys: 'Keys and tokens',
@@ -571,6 +589,21 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       hRunsOn: 'Runs on',
       nServers: count('server', 'servers'),
       nApps: count('app', 'apps'),
+      kKeys: 'Keys & secrets',
+      nAccounts: count('account', 'accounts'),
+      nEnv: count('env variable', 'env variables'),
+      nPaid: function (v) { return v.n + ' paid'; },
+      nExpiring: function (v) { return v.n + ' expiring soon'; },
+      path: 'Path',
+      fAccount: 'Account',
+      hEnv: 'Env variables',
+      keysLead: 'Names and where the values are kept. The values themselves are never in the file.',
+      costsLead: '{amount} per month in known fixed costs.',
+      hPaid: 'Paid plans',
+      hUsage: 'Usage-based',
+      hFree: 'Free',
+      hUnknownCost: 'Cost unknown',
+      nothingHere: 'Nothing here yet.',
       internalApp: 'not public',
       removeServer: 'Remove this server',
       stepDeleteApp: 'Delete {app} on {server}',
@@ -589,7 +622,6 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       appTitle: 'Konten-Inventar',
       tagline: 'Welche Konten es gibt, wer sie nutzt und wer worauf Zugriff hat.',
       showPast: 'Frühere Einträge zeigen',
-      openFile: 'Andere Datei öffnen',
       language: 'Sprache',
       diagramLabel: 'Diagramm der Projekte, Konten und ihrer Verbindungen',
       legendUse: 'Projekt nutzt Konto',
@@ -600,7 +632,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       emptyText: 'Zieh deine ACCOUNTS.md auf diese Seite oder wähle die Datei aus. Sie wird nur im Browser gelesen und nirgends hochgeladen.',
       chooseFile: 'Datei auswählen',
       badFile: 'Diese Datei sieht nicht nach einem Konten-Inventar aus. Sie braucht Abschnitte namens Accounts, Connections und Projects.',
-      exampleNote: 'Diese Seite zeigt Beispieldaten mit erfundenen Konten. Für dein eigenes Inventar wähle deine ACCOUNTS.md über „Andere Datei öffnen“. Sie wird nur auf deinem Gerät gelesen und nie hochgeladen.',
+      exampleNote: 'Diese Seite zeigt Beispieldaten mit erfundenen Konten. Für dein eigenes Inventar zieh deine ACCOUNTS.md auf diese Seite. Sie wird nur auf deinem Gerät gelesen und nie hochgeladen.',
       lastUpdated: 'Zuletzt aktualisiert am {date}.',
       source: 'Quelle: {source}',
 
@@ -630,8 +662,6 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       sAccounts: 'Konten',
       inProjects: function (v) { return 'in ' + v.n + (v.n === 1 ? ' Projekt' : ' Projekten'); },
       nKeys: count('Key', 'Keys'),
-      sWaiting: 'Warten auf Anbieter',
-      sTodo: 'Zu erledigen',
 
       days: count('Tag', 'Tage'),
       daysIn: count('Tag', 'Tagen'),
@@ -646,13 +676,10 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       theRequest: 'die Anfrage bei {account}',
 
       overview: 'Übersicht',
-      overviewLead: 'Wähle ein Projekt, ein Konto oder einen Pfeil für Details.',
-      backToOverview: 'Zurück zur Übersicht',
-      hWaiting: 'Warten auf Anbieter',
-      hTodo: 'Zu erledigen',
+      overviewLead: 'Wähle ein Projekt, ein Konto, einen Pfeil oder oben eine der Kennzahlen für Details.',
       hLook: 'Einen Blick wert',
       hAccess: 'Wer hat Zugriff worauf',
-      nothingOpen: 'Nichts offen.',
+      nothingOpen: 'Gerade gibt es nichts zu prüfen.',
       hUsedIn: 'Genutzt in',
       hAccounts: 'Konten',
       hKeys: 'Keys und Tokens',
@@ -712,6 +739,21 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       hRunsOn: 'Läuft auf',
       nServers: count('Server', 'Server'),
       nApps: count('App', 'Apps'),
+      kKeys: 'Keys & Secrets',
+      nAccounts: count('Konto', 'Konten'),
+      nEnv: count('Env-Variable', 'Env-Variablen'),
+      nPaid: function (v) { return v.n + ' kostenpflichtig'; },
+      nExpiring: function (v) { return v.n + (v.n === 1 ? ' läuft bald ab' : ' laufen bald ab'); },
+      path: 'Pfad',
+      fAccount: 'Konto',
+      hEnv: 'Env-Variablen',
+      keysLead: 'Nur Namen und wo die Werte liegen. Die Werte selbst stehen nie in der Datei.',
+      costsLead: '{amount} pro Monat an bekannten Fixkosten.',
+      hPaid: 'Kostenpflichtig',
+      hUsage: 'Nach Nutzung',
+      hFree: 'Kostenlos',
+      hUnknownCost: 'Kosten unbekannt',
+      nothingHere: 'Hier ist noch nichts.',
       internalApp: 'nicht öffentlich',
       removeServer: 'Diesen Server entfernen',
       stepDeleteApp: '{app} auf {server} löschen',
@@ -730,7 +772,6 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       appTitle: 'Inventaire des comptes',
       tagline: 'Quels comptes existent, qui les utilise et qui a accès à quoi.',
       showPast: 'Afficher les entrées passées',
-      openFile: 'Ouvrir un autre fichier',
       language: 'Langue',
       diagramLabel: 'Diagramme des projets, des comptes et de leurs connexions',
       legendUse: 'le projet utilise le compte',
@@ -741,7 +782,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       emptyText: 'Déposez votre ACCOUNTS.md n’importe où sur cette page, ou choisissez le fichier. Il est lu dans votre navigateur et n’est jamais envoyé.',
       chooseFile: 'Choisir un fichier',
       badFile: 'Ce fichier ne ressemble pas à un inventaire des comptes. Il lui faut des sections nommées Accounts, Connections et Projects.',
-      exampleNote: 'Cette page montre des données d’exemple avec des comptes fictifs. Pour voir votre inventaire, choisissez votre ACCOUNTS.md avec « Ouvrir un autre fichier ». Il est lu sur votre appareil et n’est jamais envoyé.',
+      exampleNote: 'Cette page montre des données d’exemple avec des comptes fictifs. Pour voir votre inventaire, déposez votre ACCOUNTS.md sur cette page. Il est lu sur votre appareil et n’est jamais envoyé.',
       lastUpdated: 'Mis à jour le {date}.',
       source: 'Source : {source}',
 
@@ -771,8 +812,6 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       sAccounts: 'Comptes',
       inProjects: function (v) { return 'dans ' + v.n + (v.n === 1 ? ' projet' : ' projets'); },
       nKeys: count('clé', 'clés'),
-      sWaiting: 'En attente des fournisseurs',
-      sTodo: 'À faire',
 
       days: count('jour', 'jours'),
       daysIn: count('jour', 'jours'),
@@ -787,13 +826,10 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       theRequest: 'la demande {account}',
 
       overview: 'Vue d’ensemble',
-      overviewLead: 'Sélectionnez un projet, un compte ou une flèche pour voir les détails.',
-      backToOverview: 'Retour à la vue d’ensemble',
-      hWaiting: 'En attente des fournisseurs',
-      hTodo: 'À faire',
+      overviewLead: 'Sélectionnez un projet, un compte, une flèche ou l’un des chiffres en haut pour voir les détails.',
       hLook: 'À vérifier',
       hAccess: 'Qui a accès à quoi',
-      nothingOpen: 'Rien en suspens.',
+      nothingOpen: 'Rien à vérifier pour le moment.',
       hUsedIn: 'Utilisé dans',
       hAccounts: 'Comptes',
       hKeys: 'Clés et jetons',
@@ -853,6 +889,21 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       hRunsOn: 'Tourne sur',
       nServers: count('serveur', 'serveurs'),
       nApps: count('application', 'applications'),
+      kKeys: 'Clés et secrets',
+      nAccounts: count('compte', 'comptes'),
+      nEnv: count('variable d’environnement', 'variables d’environnement'),
+      nPaid: function (v) { return v.n + (v.n === 1 ? ' payant' : ' payants'); },
+      nExpiring: function (v) { return v.n + (v.n === 1 ? ' expire bientôt' : ' expirent bientôt'); },
+      path: 'Chemin',
+      fAccount: 'Compte',
+      hEnv: 'Variables d’environnement',
+      keysLead: 'Seulement les noms et l’endroit où les valeurs sont conservées. Les valeurs elles-mêmes ne sont jamais dans le fichier.',
+      costsLead: '{amount} par mois de coûts fixes connus.',
+      hPaid: 'Payants',
+      hUsage: 'À l’usage',
+      hFree: 'Gratuits',
+      hUnknownCost: 'Coût inconnu',
+      nothingHere: 'Rien pour l’instant.',
       internalApp: 'non public',
       removeServer: 'Supprimer ce serveur',
       stepDeleteApp: 'Supprimer {app} sur {server}',
@@ -871,7 +922,6 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       appTitle: 'Inventario de cuentas',
       tagline: 'Qué cuentas existen, quién las usa y quién tiene acceso a qué.',
       showPast: 'Mostrar entradas anteriores',
-      openFile: 'Abrir otro archivo',
       language: 'Idioma',
       diagramLabel: 'Diagrama de proyectos, cuentas y sus conexiones',
       legendUse: 'el proyecto usa la cuenta',
@@ -882,7 +932,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       emptyText: 'Suelta tu ACCOUNTS.md en cualquier parte de esta página o elige el archivo. Se lee en tu navegador y nunca se sube.',
       chooseFile: 'Elegir archivo',
       badFile: 'Este archivo no parece un inventario de cuentas. Necesita secciones llamadas Accounts, Connections y Projects.',
-      exampleNote: 'Esta página muestra datos de ejemplo con cuentas inventadas. Para ver tu propio inventario, elige tu ACCOUNTS.md con «Abrir otro archivo». Se lee en tu dispositivo y nunca se sube.',
+      exampleNote: 'Esta página muestra datos de ejemplo con cuentas inventadas. Para ver tu propio inventario, arrastra tu ACCOUNTS.md a esta página. Se lee en tu dispositivo y nunca se sube.',
       lastUpdated: 'Actualizado el {date}.',
       source: 'Fuente: {source}',
 
@@ -912,8 +962,6 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       sAccounts: 'Cuentas',
       inProjects: function (v) { return 'en ' + v.n + (v.n === 1 ? ' proyecto' : ' proyectos'); },
       nKeys: count('clave', 'claves'),
-      sWaiting: 'Esperando a proveedores',
-      sTodo: 'Por hacer',
 
       days: count('día', 'días'),
       daysIn: count('día', 'días'),
@@ -928,13 +976,10 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       theRequest: 'la solicitud a {account}',
 
       overview: 'Resumen',
-      overviewLead: 'Selecciona un proyecto, una cuenta o una flecha para ver los detalles.',
-      backToOverview: 'Volver al resumen',
-      hWaiting: 'Esperando a proveedores',
-      hTodo: 'Por hacer',
+      overviewLead: 'Selecciona un proyecto, una cuenta, una flecha o una de las cifras de arriba para ver los detalles.',
       hLook: 'Conviene revisar',
       hAccess: 'Quién tiene acceso a qué',
-      nothingOpen: 'No hay nada pendiente.',
+      nothingOpen: 'No hay nada que revisar por ahora.',
       hUsedIn: 'Se usa en',
       hAccounts: 'Cuentas',
       hKeys: 'Claves y tokens',
@@ -994,6 +1039,21 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       hRunsOn: 'Se ejecuta en',
       nServers: count('servidor', 'servidores'),
       nApps: count('aplicación', 'aplicaciones'),
+      kKeys: 'Claves y secretos',
+      nAccounts: count('cuenta', 'cuentas'),
+      nEnv: count('variable de entorno', 'variables de entorno'),
+      nPaid: function (v) { return v.n + ' de pago'; },
+      nExpiring: function (v) { return v.n + (v.n === 1 ? ' caduca pronto' : ' caducan pronto'); },
+      path: 'Ruta',
+      fAccount: 'Cuenta',
+      hEnv: 'Variables de entorno',
+      keysLead: 'Solo los nombres y dónde se guardan los valores. Los valores nunca están en el archivo.',
+      costsLead: '{amount} al mes en costes fijos conocidos.',
+      hPaid: 'De pago',
+      hUsage: 'Según uso',
+      hFree: 'Gratis',
+      hUnknownCost: 'Coste desconocido',
+      nothingHere: 'Nada por ahora.',
       internalApp: 'no público',
       removeServer: 'Eliminar este servidor',
       stepDeleteApp: 'Eliminar {app} en {server}',
@@ -1527,14 +1587,11 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     return sum;
   }
 
-  // Everything that deserves a second look but is not written down as an open item.
+  // Everything that deserves a second look: broad access, keys and plans that run out soon, unknown costs.
   function worthALook() {
-    var items = [], mentioned = {};
-    inv.openItems.forEach(function (item) {
-      if (!item.done) idsOf(item.text).forEach(function (id) { mentioned[id] = true; });
-    });
+    var items = [];
     inv.connections.forEach(function (c) {
-      if (c.broad && !c.removed && !mentioned[c.id]) {
+      if (c.broad && !c.removed) {
         items.push({ ref: c.id, title: connTitle(c), note: t('broadAccess', { scope: c.scope }) });
       }
     });
@@ -1544,7 +1601,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     });
     inv.accounts.forEach(function (a) {
       if (a.removed) return;
-      if (a.cost.kind === 'unknown' && !mentioned[a.id]) items.push({ ref: a.id, title: a.name, note: t('costUnknown') });
+      if (a.cost.kind === 'unknown') items.push({ ref: a.id, title: a.name, note: t('costUnknown') });
       var due = dueText(a.renews, 'renews');
       if (due) items.push({ ref: a.id, title: a.name, note: due });
     });
@@ -1943,6 +2000,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       if (!line[1]) return;
       inner.append(h('span', { class: 'row-line' + (line[2] ? ' is-warn' : '') }, inline(line[1], !!opts.ref)));
     });
+    if (opts.bar != null) inner.append(h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.round(opts.bar * 100) + '%' })));
     return h('li', null, inner);
   }
 
@@ -1950,7 +2008,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     if (!items.length) return;
     var ul = h('ul', { class: 'rows' });
     items.forEach(function (item) { ul.append(item); });
-    panel.append(h('h3', null, title), ul);
+    panel.append(title ? h('h3', null, title) : '', ul);
   }
 
   function linkTo(id) {
@@ -1991,6 +2049,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     var soon = !k.removed && isSoon(k.expires);
     var status = k.removed ? statusText(k.status) : k.expires ? t('expiresOn', { date: k.expires }) : '';
     var dl = h('dl', { class: 'facts' });
+    fact(dl, t('fAccount'), withAccount && inv.byId[k.account] ? linkTo(k.account) : '');
     fact(dl, t('fType'), k.type);
     fact(dl, t('fScope'), k.scope);
     fact(dl, t('fUsedIn'), withAccount ? '' : k.usedIn);
@@ -2010,9 +2069,29 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     });
   }
 
+  function isView(id) { return /^view:/.test(id || '') && VIEWS.hasOwnProperty(id.slice(5)); }
+  function crumbLabel(id) {
+    if (isView(id)) return t(VIEWS[id.slice(5)]);
+    var entry = inv.byId[id];
+    return entry.kind === 'C' ? connTitle(entry.data) : nameOf(id);
+  }
+  // Overview › acme-shop › Stripe: every step back is a link.
+  function crumbs() {
+    var nav = h('nav', { class: 'crumbs', 'aria-label': t('path') }, h('button', { type: 'button', 'data-select': '' }, t('overview')));
+    var trail = state.trail, start = Math.max(0, trail.length - 3);
+    if (start) nav.append(h('span', { class: 'sep', 'aria-hidden': 'true' }, '›'), h('span', null, '…'));
+    trail.slice(start).forEach(function (id, i) {
+      var label = crumbLabel(id).replace(/`/g, '');
+      nav.append(h('span', { class: 'sep', 'aria-hidden': 'true' }, '›'), start + i === trail.length - 1
+        ? h('span', { 'aria-current': 'page', title: label }, label)
+        : h('button', { type: 'button', 'data-select': id, title: label }, label));
+    });
+    return nav;
+  }
+
   function panelHead(title, sub, color, chip, chipGone) {
     return h('div', { class: 'panel-head' },
-      h('button', { type: 'button', class: 'textlink back', 'data-select': '' }, t('backToOverview')),
+      crumbs(),
       h('h2', null,
         color && h('span', { class: 'swatch', style: '--pc:' + color }),
         h('span', null, title),
@@ -2258,6 +2337,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     var panel = $('#panel');
     panel.textContent = '';
     panel.scrollTop = 0;
+    if (state.view) return renderList(panel, state.view.slice(5));
     var entry = state.selected && inv.byId[state.selected];
     if (!entry) return renderOverview(panel);
     var d = entry.data, dl = h('dl', { class: 'facts' });
@@ -2353,30 +2433,97 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
   function renderOverview(panel) {
     panel.append(h('h2', null, t('overview')), h('p', { class: 'lead' }, t('overviewLead')));
-
-    var waiting = inv.waiting.filter(function (w) { return !w.resolved; });
-    var todo = inv.openItems.filter(function (item) { return !item.done; });
     var look = worthALook();
-
-    section(panel, t('hWaiting'), waiting.map(function (w) {
-      return row({
-        ref: refOf(w.account), title: nameOf(w.account),
-        lines: [['', w.what], ['', t('since', { date: sinceText(w) }) + (w.followUp ? ' · ' + followText(w) : ''), isLate(w)]]
-      });
-    }));
-    section(panel, t('hTodo'), todo.map(function (item) {
-      var ref = idsOf(item.text).map(refOf).filter(Boolean)[0] || '';
-      return row({ ref: ref, title: item.text });
-    }));
-    section(panel, t('hLook'), look.map(function (item) {
-      return row({ ref: item.ref, title: item.title, lines: [['', item.note, true]] });
-    }));
-    if (!waiting.length && !todo.length && !look.length) {
-      panel.append(h('h3', null, t('hTodo')), h('p', { class: 'none' }, t('nothingOpen')));
+    if (look.length) {
+      section(panel, t('hLook'), look.map(function (item) {
+        return row({ ref: item.ref, title: item.title, lines: [['', item.note, true]] });
+      }));
+    } else {
+      panel.append(h('h3', null, t('hLook')), h('p', { class: 'none' }, t('nothingOpen')));
     }
     section(panel, t('hAccess'), connRows(inv.connections.filter(function (c) {
       return state.showPast || !c.removed;
     })));
+  }
+
+  // --- Lists behind the figures at the top -----------------------------------
+
+  function activeAccounts() { return inv.accounts.filter(function (a) { return !a.removed; }); }
+  function activeKeys() { return inv.keys.filter(function (k) { return !k.removed; }); }
+  function activeServers() { return inv.servers.filter(function (x) { return !x.removed; }); }
+  function monthlyOf(a) {
+    var c = costIn(a.cost, displayCurrency());
+    return c ? c.monthly : a.cost.amounts[a.cost.original].monthly;
+  }
+  // Env variable names per project, from the project tables.
+  function envByProject() {
+    return inv.projects.map(function (p) {
+      var rows = p.rows.filter(function (r) { return !r.removed && r.env && !/^[–—-]$/.test(r.env.trim()); });
+      var names = {};
+      rows.forEach(function (r) {
+        var found = r.env.match(/`([^`]+)`/g);
+        (found || [r.env]).forEach(function (n) { names[n.replace(/`/g, '')] = true; });
+      });
+      return { project: p, rows: rows, count: Object.keys(names).length };
+    }).filter(function (x) { return x.rows.length; });
+  }
+  function accountRow(a, note) {
+    return row({ ref: a.id, title: a.name, note: note,
+      lines: [['', names(projectsUsing(a.id))], ['', chipFor(a), true]] });
+  }
+
+  function renderList(panel, view) {
+    var head = function (title, lead) {
+      panel.append(h('div', { class: 'panel-head' }, crumbs(), h('h2', null, h('span', null, title)),
+        lead && h('p', { class: 'lead' }, inline(lead))));
+    };
+    var active = activeAccounts();
+    var before = panel.childNodes.length;
+    if (view === 'costs') {
+      var tot = totals();
+      head(t('sFixed'), tot.text ? t('costsLead', { amount: tot.text }) : '');
+      var paid = active.filter(function (a) { return a.cost.kind === 'fixed'; })
+        .sort(function (x, y) { return monthlyOf(y) - monthlyOf(x); });
+      var max = paid.length ? monthlyOf(paid[0]) : 0;
+      section(panel, t('hPaid'), paid.map(function (a) {
+        return row({ ref: a.id, title: a.name, note: costLabel(a, true),
+          lines: [['', names(projectsUsing(a.id))]], bar: max ? monthlyOf(a) / max : 0 });
+      }));
+      section(panel, t('hUsage'), active.filter(function (a) { return a.cost.kind === 'usage'; }).map(function (a) { return accountRow(a); }));
+      section(panel, t('hUnknownCost'), active.filter(function (a) { return a.cost.kind === 'unknown'; }).map(function (a) { return accountRow(a); }));
+      section(panel, t('hFree'), active.filter(function (a) { return a.cost.kind === 'free'; }).map(function (a) { return accountRow(a); }));
+      if (tot.converted && inv.rateText) panel.append(h('p', { class: 'hint' }, t('rateNote', { rate: inv.rateText })));
+    } else if (view === 'projects') {
+      head(t('colProjects'));
+      section(panel, '', inv.projects.map(function (p) {
+        var accounts = inv.uses.filter(function (u) { return u.project === p.id && !u.removed; }).length;
+        var keys = activeKeys().filter(function (k) { return idsOf(k.usedIn).indexOf(p.id) > -1; }).length;
+        return row({ ref: p.id, dot: p.color, title: p.name, note: metaValue(p, 'domain').replace(/`/g, ''),
+          lines: [['', [t('nAccounts', { n: accounts }), keys ? t('nKeys', { n: keys }) : ''].filter(Boolean).join(', ')],
+            ['', metaValue(p, 'hosting')]] });
+      }));
+    } else if (view === 'accounts') {
+      head(t('sAccounts'));
+      section(panel, '', (state.showPast ? inv.accounts : active).map(function (a) {
+        return accountRow(a, a.removed ? t('removed') : costLabel(a, true));
+      }));
+    } else if (view === 'keys') {
+      head(t('kKeys'), t('keysLead'));
+      section(panel, t('hKeys'), inv.keys.filter(function (k) { return state.showPast || !k.removed; })
+        .map(function (k) { return keyRow(k, true); }));
+      section(panel, t('hEnv'), envByProject().map(function (x) {
+        return row({ ref: x.project.id, dot: x.project.color, title: x.project.name,
+          lines: x.rows.map(function (r) { return ['', nameOf(r.account) + ': ' + r.env]; }) });
+      }));
+    } else if (view === 'servers') {
+      head(t('hServers'));
+      section(panel, '', inv.servers.filter(function (x) { return state.showPast || !x.removed; }).map(function (x) {
+        return row({ ref: x.id, title: x.name, note: [panelName(x), x.address].filter(Boolean).join(', '),
+          lines: [['', x.account && inv.byId[x.account] ? t('serverAt', { account: nameOf(x.account) }) : ''],
+            ['', shownApps(x).map(function (app) { return hostOf(app.url) || app.name; }).join(', ')]] });
+      }));
+    }
+    if (panel.childNodes.length === before + 1) panel.append(h('p', { class: 'none' }, t('nothingHere')));
   }
 
   // --- Page ----------------------------------------------------------------
@@ -2385,26 +2532,38 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     var tot = totals();
     var summary = $('#summary');
     summary.textContent = '';
-    var cell = function (term, value, note, warn) {
-      summary.append(h('div', { class: warn ? 'is-warn' : null },
-        h('dt', null, term), h('dd', null, value, note && h('small', null, note))));
+    var tile = function (view, value, note, warn) {
+      summary.append(h('button', { type: 'button', class: 'kpi', 'data-view': 'view:' + view, 'aria-pressed': 'false' },
+        h('span', { class: 'kpi-label' }, t(VIEWS[view])),
+        h('span', { class: 'kpi-value' }, value),
+        note && h('small', { class: warn ? 'is-warn' : null }, note)));
     };
-    var active = inv.accounts.filter(function (a) { return !a.removed; });
-    var keys = inv.keys.filter(function (k) { return !k.removed; });
-    var servers = inv.servers.filter(function (x) { return !x.removed; });
-    var waiting = inv.waiting.filter(function (w) { return !w.resolved; });
-    var todo = inv.openItems.filter(function (i) { return !i.done; });
+    var active = activeAccounts(), keys = activeKeys(), servers = activeServers(), env = envByProject();
     var extra = [tot.usage.length && t('nUsage', { n: tot.usage.length }), tot.unknown.length && t('nUnknown', { n: tot.unknown.length })]
       .filter(Boolean).join(', ');
+    tile('costs', tot.text || t('none'), extra && t('plusExtra', { list: extra }));
 
-    var notes = [extra && t('plusExtra', { list: extra }), tot.converted && inv.rateText && t('rateNote', { rate: inv.rateText })];
-    cell(t('sFixed'), tot.text || t('none'), notes.filter(Boolean).join(' · '));
-    cell(t('sAccounts'), String(active.length),
-      t('inProjects', { n: inv.projects.length }) + (keys.length ? ', ' + t('nKeys', { n: keys.length }) : '') +
-      (servers.length ? ', ' + t('nServers', { n: servers.length }) : ''));
-    cell(t('sWaiting'), String(waiting.length),
-      waiting.map(function (w) { return nameOf(w.account); }).join(', '), waiting.length > 0);
-    cell(t('sTodo'), String(todo.length), '');
+    var projectNames = inv.projects.map(function (p) { return p.name; });
+    tile('projects', String(inv.projects.length), projectNames.slice(0, 3).join(', ') + (projectNames.length > 3 ? ', …' : ''));
+    tile('accounts', String(active.length), t('nPaid', { n: active.filter(function (a) { return a.cost.kind === 'fixed'; }).length }));
+
+    var expiring = keys.filter(function (k) { return isSoon(k.expires); }).length;
+    var envCount = env.reduce(function (sum, x) { return sum + x.count; }, 0);
+    tile('keys', String(keys.length), expiring ? t('nExpiring', { n: expiring })
+      : envCount ? t('nEnv', { n: envCount }) + ' ' + t('inProjects', { n: env.length }) : '', expiring > 0);
+    if (servers.length) {
+      var apps = 0;
+      servers.forEach(function (x) { apps += x.apps.filter(function (app) { return !app.removed; }).length; });
+      tile('servers', String(servers.length), t('nApps', { n: apps }));
+    }
+    summary.style.setProperty('--kpis', summary.children.length);
+    summary.classList.toggle('is-odd', summary.children.length % 2 === 1);
+    markKpis();
+  }
+  function markKpis() {
+    $('#summary').querySelectorAll('.kpi').forEach(function (el) {
+      el.setAttribute('aria-pressed', String(state.trail[0] === el.getAttribute('data-view')));
+    });
   }
 
   function renderAll() {
@@ -2425,7 +2584,6 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
     $('#past-toggle').hidden = !hasPast;
     $('#legend-past').hidden = !(hasPast && state.showPast);
-    $('#open-btn').hidden = false;
     $('#summary').hidden = false;
     $('#workspace').hidden = false;
     $('#empty').hidden = true;
@@ -2447,7 +2605,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       return;
     }
     inv = parsed;
-    state.selected = null;
+    state.trail = [];
     state.hover = null;
     state.source = source || '';
     state.note = options.note || '';
@@ -2456,16 +2614,31 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     var wanted = decodeURIComponent(location.hash.slice(1));
     wanted = parsed.byId[wanted] ? wanted : parsed.owner[wanted];
     if (wanted) {
-      state.selected = wanted;
+      state.trail = [wanted];
       if (parsed.byId[wanted].data.removed) state.showPast = $('#show-past').checked = true;
     }
+    syncTrail();
     renderAll();
   }
 
-  function select(id) {
-    state.selected = id && inv.byId[id] ? id : null;
+  function syncTrail() {
+    var current = state.trail[state.trail.length - 1] || '';
+    state.selected = inv && inv.byId[current] ? current : null;
+    state.view = isView(current) ? current : null;
+  }
+  // From the diagram or the figures a new path starts; from the panel the path grows,
+  // and picking an entry already on the path goes back to it.
+  function navigate(id, fromPanel) {
+    if (id && !isView(id) && !inv.byId[id]) id = '';
+    if (!id) state.trail = [];
+    else {
+      var at = state.trail.indexOf(id);
+      state.trail = at > -1 ? state.trail.slice(0, at + 1) : fromPanel ? state.trail.concat(id) : [id];
+    }
+    syncTrail();
     state.hover = null;
     renderPanel();
+    markKpis();
     applyFocus();
   }
 
@@ -2478,12 +2651,23 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
   document.addEventListener('click', function (event) {
     if (!inv) return;
+    var figure = event.target.closest('[data-view]');
+    if (figure) {
+      var view = figure.getAttribute('data-view');
+      navigate(state.trail.length === 1 && state.trail[0] === view ? '' : view, false);
+      // On narrow screens the panel sits below the diagram.
+      if (state.view && window.matchMedia('(max-width: 980px)').matches) {
+        $('#panel').scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+      return;
+    }
     var target = event.target.closest('[data-select]');
-    if (target) select(target.getAttribute('data-select'));
-    else if (event.target.closest('#canvas')) select(null);
+    if (target) navigate(target.getAttribute('data-select'), !!target.closest('#panel'));
+    else if (event.target.closest('#canvas')) navigate('', false);
   });
+  // Escape goes one step back along the path.
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && inv && state.selected) select(null);
+    if (event.key === 'Escape' && inv && state.trail.length) navigate(state.trail[state.trail.length - 2] || '', true);
   });
 
   // Hovering a node, an arrow or a row in the panel previews its highlight in the diagram.
@@ -2492,6 +2676,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     el.addEventListener('mouseover', function (event) {
       var target = event.target.closest('[data-select]');
       var id = (target && target.getAttribute('data-select')) || null;
+      if (id && !(inv && inv.byId[id])) id = null;
       if (id !== state.hover) { state.hover = id; applyFocus(); }
     });
     el.addEventListener('mouseleave', function () {
@@ -2501,7 +2686,11 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
   $('#show-past').addEventListener('change', function (event) {
     state.showPast = event.target.checked;
-    if (state.selected && inv.byId[state.selected].data.removed && !state.showPast) state.selected = null;
+    if (!state.showPast) {
+      state.trail = state.trail.filter(function (id) { return isView(id) || !inv.byId[id].data.removed; });
+      syncTrail();
+    }
+    renderSummary();
     $('#legend-past').hidden = !state.showPast;
     renderBoard();
     renderPanel();
@@ -2509,7 +2698,6 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
   var fileInput = $('#file-input');
   $('#choose-btn').addEventListener('click', function () { fileInput.click(); });
-  $('#open-btn').addEventListener('click', function () { fileInput.click(); });
   fileInput.addEventListener('change', function () { readFile(fileInput.files[0]); fileInput.value = ''; });
 
   var dragDepth = 0;
@@ -2568,7 +2756,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     if (!inv) return;
     var id = decodeURIComponent(location.hash.slice(1));
     id = inv.byId[id] ? id : inv.owner[id];
-    if (id) select(id);
+    if (id) navigate(id, false);
   });
 })();
 </script>

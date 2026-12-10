@@ -49,7 +49,7 @@ python3 ../account-inventory/scripts/update_costs.py
 
 ## 3. Report
 
-End with a short summary instead of questions, for example:
+End with a short summary instead of questions, in the user's language and with its own letters (ä, ö, ü, ß, not ae, oe, ue, ss), for example:
 
 ```
 Inventory: scanned 6 repositories. Added P-03 to P-08, 11 accounts, 9 connections, 4 keys.

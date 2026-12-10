@@ -21,7 +21,7 @@ Five projects in, nobody knows, least of all you. account-inventory knows, becau
    ```
    Inventory: added A-05 Stripe and C-03 Stripe → P-01 acme-shop (webhook).
    ```
-3. **You look when you need it.** Say "show my account inventory" and the diagram opens. Click a project and everything it touches lights up.
+3. **You look when you need it.** Say "show my account inventory" and the diagram opens. Click a project and everything it touches lights up. Click a figure at the top, like keys & secrets, and you get the list behind it.
 
 Already have a pile of projects? `/account-inventory:scan-repos ~/dev` reads every repository in the folder in one go and writes the first inventory for you.
 
