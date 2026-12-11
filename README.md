@@ -160,3 +160,5 @@ skills/teardown/            /teardown removal guides
 ## License
 
 [MIT](LICENSE)
+
+<!-- pushmyproject-verify: psm-1c634a565c6771c674 -->
