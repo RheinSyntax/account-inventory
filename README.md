@@ -1,4 +1,4 @@
-# account-inventory
+# <img src="docs/logo.svg" width="44" height="44" alt="" align="top"> account-inventory
 
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-2563eb)](#install)
 [![Secrets stored: 0](https://img.shields.io/badge/secrets_stored-0-0b7f62)](#private-by-design)
