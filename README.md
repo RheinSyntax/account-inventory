@@ -3,13 +3,7 @@
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-2563eb)](#install)
 [![Secrets stored: 0](https://img.shields.io/badge/secrets_stored-0-0b7f62)](#private-by-design)
 [![License: MIT](https://img.shields.io/badge/license-MIT-5b6878)](LICENSE)
-<a href="https://pushmyproject.com/projects/account-inventory">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://pushmyproject.com/badge/account-inventory.svg?style=sm&theme=dark&e=f773c11f8f0d">
-    <img src="https://pushmyproject.com/badge/account-inventory.svg?style=sm&theme=light&e=f773c11f8f0d" referrerpolicy="no-referrer-when-downgrade"
-         alt="account-inventory on pushmyproject.com" width="140" height="32">
-  </picture>
-</a>
+<a href="https://pushmyproject.com/projects/account-inventory"><picture><source media="(prefers-color-scheme: dark)" srcset="https://pushmyproject.com/badge/account-inventory.svg?style=sm&theme=dark&e=f773c11f8f0d"><img src="https://pushmyproject.com/badge/account-inventory.svg?style=sm&theme=light&e=f773c11f8f0d" referrerpolicy="no-referrer-when-downgrade" alt="account-inventory on pushmyproject.com" width="140" height="32"></picture></a>
 
 **Stop managing your accounts. Claude does it while you code.**
 
