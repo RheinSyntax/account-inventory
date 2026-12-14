@@ -360,7 +360,21 @@ details.more > summary { padding: 7px 0; }
 details.more > summary:hover .row-title { color: var(--accent); }
 details.more .facts { margin: 0 0 10px; font-size: 13px; }
 
-.teardown { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* Panel sections: a title with a count, opened on demand */
+.panel-head + .group, .callout + .group, .lead + .group { margin-top: 14px; }
+.group { border-top: 1px solid var(--line); }
+.group > summary { display: flex; align-items: center; gap: 8px; padding: 11px 0; font-size: 14px; font-weight: 600; }
+.group > summary:hover .g-title { color: var(--accent); }
+.group > summary::before { order: 3; float: none; flex: none; margin: -3px 4px 0 2px; }
+.group[open] > summary::before { margin-top: 3px; }
+.g-count { margin-left: auto; min-width: 24px; padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 500; text-align: center; font-variant-numeric: tabular-nums; }
+.group > summary .g-title { flex: 1 1 auto; }
+.group > .rows { margin: -4px 0 8px; }
+.group > .facts { margin: -2px 0 12px; }
+.group + .teardown { margin-top: 0; }
+.teardown > summary { padding: 11px 0; }
+
+.teardown { margin-top: 18px; padding-top: 1px; border-top: 1px solid var(--line); }
 .teardown > summary { font-weight: 600; }
 .teardown > summary:hover { color: var(--accent); }
 .steps { margin: 10px 0 0; padding-left: 22px; font-size: 14px; }
@@ -446,14 +460,15 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var NODE_H = 62, GAP = 14, TOP = 50, BOTTOM = 6, PAD = 2, COMPACT = false;
   var PROJECT_COLORS = ['#2563eb', '#0b7f62', '#c2410c', '#7c3aed', '#be185d', '#0e7490', '#a16207', '#4d5b6b'];
-  var ID = /\b[APCKWSB]-\d+\b/;
-  var IDS = /\b[APCKWSB]-\d+\b/g;
+  var ID = /\b[APCKWSBM]-\d+\b/;
+  var IDS = /\b[APCKWSBM]-\d+\b/g;
 
   var inv = null;
   var drawn = { edges: [] };
   // trail is the path shown above the panel: entry IDs and list views such as "view:keys".
-  var state = { selected: null, view: null, trail: [], hover: null, showPast: false, source: '' };
-  var VIEWS = { costs: 'sFixed', projects: 'colProjects', accounts: 'sAccounts', keys: 'kKeys', servers: 'hServers', backlog: 'kBacklog' };
+  // groups remembers which sections of the side panel are open, per kind of entry.
+  var state = { selected: null, view: null, trail: [], hover: null, showPast: false, source: '', groups: {} };
+  var VIEWS = { costs: 'sFixed', projects: 'colProjects', accounts: 'sAccounts', keys: 'kKeys', servers: 'hServers', mail: 'kMail', backlog: 'kBacklog' };
 
   function $(sel) { return document.querySelector(sel); }
 
@@ -620,6 +635,38 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       goesWith: 'This also removes {apps}.',
       stepMoveApp: 'Move or shut down {app}, used by {names}',
       serverAt: 'Server at {account}',
+      hDetails: 'Details',
+      hAddresses: 'Email addresses',
+      fLoginMail: 'Login address',
+      fHostedAt: 'Hosted at',
+      kMail: 'Email',
+      mailLead: 'Addresses, where they forward to and the filters on them. Claude records them as they come up.',
+      mMailbox: 'mailbox',
+      mAlias: 'alias',
+      mCatchAll: 'catch-all',
+      mSending: 'sending only',
+      atHost: 'at {host}',
+      loginFor: function (v) { return 'login for ' + v.n + (v.n === 1 ? ' account' : ' accounts'); },
+      nFilters: count('filter', 'filters'),
+      nForwards: count('forwarding', 'forwardings'),
+      leavesYou: 'forwards to an outside address',
+      outside: 'outside address, not in this inventory',
+      forwardsOutside: 'Forwards to {list}, outside your addresses',
+      hLoginFor: 'Login for',
+      hForwardsTo: 'Forwards to',
+      hReceivesFrom: 'Receives mail from',
+      hFilters: 'Filters and rules',
+      hMailboxes: 'Mailboxes',
+      hForwarding: 'Aliases and forwarding',
+      hSending: 'Sending only',
+      removeAddress: 'Remove this address',
+      stepMoveLogins: 'Change the login address at {names}',
+      lockedOut: 'Otherwise password resets and security codes go nowhere.',
+      stepRedirect: 'Point {address} somewhere else or delete it',
+      stepDeleteAddress: 'Delete {address}',
+      stepMoveAddress: 'Move {address} to another provider or delete it',
+      moveLoginsFirst: 'Change the login at {names} first.',
+      filtersGo: function (v) { return v.n === 1 ? 'Its filter goes with it.' : 'Its ' + v.n + ' filters go with it.'; },
       st_active: 'active', st_pending: 'pending', st_removed: 'removed', st_revoked: 'revoked',
       st_expired: 'expired', st_deleted: 'deleted', st_waiting: 'waiting', st_resolved: 'resolved', st_open: 'open', st_done: 'done', st_dropped: 'dropped'
     },
@@ -776,6 +823,38 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       goesWith: 'Damit verschwindet auch: {apps}.',
       stepMoveApp: '{app} umziehen oder abschalten, genutzt von {names}',
       serverAt: 'Server bei {account}',
+      hDetails: 'Details',
+      hAddresses: 'E-Mail-Adressen',
+      fLoginMail: 'Login-Adresse',
+      fHostedAt: 'Gehostet bei',
+      kMail: 'E-Mail',
+      mailLead: 'Adressen, wohin sie weiterleiten und welche Filter darauf liegen. Claude trägt sie ein, sobald sie vorkommen.',
+      mMailbox: 'Postfach',
+      mAlias: 'Alias',
+      mCatchAll: 'Catch-all',
+      mSending: 'nur Versand',
+      atHost: 'bei {host}',
+      loginFor: function (v) { return 'Login für ' + v.n + (v.n === 1 ? ' Konto' : ' Konten'); },
+      nFilters: count('Filter', 'Filter'),
+      nForwards: count('Weiterleitung', 'Weiterleitungen'),
+      leavesYou: 'leitet an eine externe Adresse weiter',
+      outside: 'externe Adresse, nicht im Inventar',
+      forwardsOutside: 'Leitet an {list} weiter, außerhalb deiner Adressen',
+      hLoginFor: 'Login für',
+      hForwardsTo: 'Leitet weiter an',
+      hReceivesFrom: 'Bekommt Mails von',
+      hFilters: 'Filter und Regeln',
+      hMailboxes: 'Postfächer',
+      hForwarding: 'Aliase und Weiterleitungen',
+      hSending: 'Nur Versand',
+      removeAddress: 'Diese Adresse entfernen',
+      stepMoveLogins: 'Login-Adresse ändern bei {names}',
+      lockedOut: 'Sonst landen Passwort-Resets und Sicherheitscodes im Nichts.',
+      stepRedirect: '{address} umleiten oder löschen',
+      stepDeleteAddress: '{address} löschen',
+      stepMoveAddress: '{address} zu einem anderen Anbieter umziehen oder löschen',
+      moveLoginsFirst: 'Vorher den Login ändern bei {names}.',
+      filtersGo: function (v) { return v.n === 1 ? 'Der Filter darauf geht mit verloren.' : 'Die ' + v.n + ' Filter darauf gehen mit verloren.'; },
       st_active: 'aktiv', st_pending: 'ausstehend', st_removed: 'entfernt', st_revoked: 'widerrufen',
       st_expired: 'abgelaufen', st_deleted: 'gelöscht', st_waiting: 'wartet', st_resolved: 'erledigt', st_open: 'offen', st_done: 'erledigt', st_dropped: 'verworfen'
     },
@@ -932,6 +1011,38 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       goesWith: 'Cela supprime aussi : {apps}.',
       stepMoveApp: 'Déplacer ou arrêter {app}, utilisée par {names}',
       serverAt: 'Serveur chez {account}',
+      hDetails: 'Détails',
+      hAddresses: 'Adresses e-mail',
+      fLoginMail: 'Adresse de connexion',
+      fHostedAt: 'Hébergée chez',
+      kMail: 'E-mail',
+      mailLead: 'Les adresses, leurs redirections et leurs filtres. Claude les note dès qu’elles apparaissent.',
+      mMailbox: 'boîte aux lettres',
+      mAlias: 'alias',
+      mCatchAll: 'catch-all',
+      mSending: 'envoi seulement',
+      atHost: 'chez {host}',
+      loginFor: function (v) { return 'identifiant de ' + v.n + (v.n === 1 ? ' compte' : ' comptes'); },
+      nFilters: count('filtre', 'filtres'),
+      nForwards: count('redirection', 'redirections'),
+      leavesYou: 'redirige vers une adresse externe',
+      outside: 'adresse externe, absente de l’inventaire',
+      forwardsOutside: 'Redirige vers {list}, en dehors de vos adresses',
+      hLoginFor: 'Identifiant de',
+      hForwardsTo: 'Redirige vers',
+      hReceivesFrom: 'Reçoit les e-mails de',
+      hFilters: 'Filtres et règles',
+      hMailboxes: 'Boîtes aux lettres',
+      hForwarding: 'Alias et redirections',
+      hSending: 'Envoi seulement',
+      removeAddress: 'Supprimer cette adresse',
+      stepMoveLogins: 'Changer l’adresse de connexion chez {names}',
+      lockedOut: 'Sinon, les réinitialisations de mot de passe et les codes de sécurité se perdent.',
+      stepRedirect: 'Rediriger {address} ailleurs ou la supprimer',
+      stepDeleteAddress: 'Supprimer {address}',
+      stepMoveAddress: 'Déplacer {address} chez un autre fournisseur ou la supprimer',
+      moveLoginsFirst: 'Changer d’abord l’identifiant chez {names}.',
+      filtersGo: function (v) { return v.n === 1 ? 'Son filtre disparaît avec elle.' : 'Ses ' + v.n + ' filtres disparaissent avec elle.'; },
       st_active: 'actif', st_pending: 'pas encore actif', st_removed: 'supprimé', st_revoked: 'révoqué',
       st_expired: 'expiré', st_deleted: 'supprimé', st_waiting: 'en attente', st_resolved: 'résolu', st_open: 'ouvert', st_done: 'fait', st_dropped: 'abandonné'
     },
@@ -1088,6 +1199,38 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       goesWith: 'Esto también elimina: {apps}.',
       stepMoveApp: 'Mover o apagar {app}, usada por {names}',
       serverAt: 'Servidor en {account}',
+      hDetails: 'Detalles',
+      hAddresses: 'Direcciones de correo',
+      fLoginMail: 'Correo de acceso',
+      fHostedAt: 'Alojada en',
+      kMail: 'Correo',
+      mailLead: 'Las direcciones, adónde reenvían y sus filtros. Claude las anota en cuanto aparecen.',
+      mMailbox: 'buzón',
+      mAlias: 'alias',
+      mCatchAll: 'catch-all',
+      mSending: 'solo envío',
+      atHost: 'en {host}',
+      loginFor: function (v) { return 'acceso de ' + v.n + (v.n === 1 ? ' cuenta' : ' cuentas'); },
+      nFilters: count('filtro', 'filtros'),
+      nForwards: count('reenvío', 'reenvíos'),
+      leavesYou: 'reenvía a una dirección externa',
+      outside: 'dirección externa, no está en el inventario',
+      forwardsOutside: 'Reenvía a {list}, fuera de tus direcciones',
+      hLoginFor: 'Acceso de',
+      hForwardsTo: 'Reenvía a',
+      hReceivesFrom: 'Recibe correo de',
+      hFilters: 'Filtros y reglas',
+      hMailboxes: 'Buzones',
+      hForwarding: 'Alias y reenvíos',
+      hSending: 'Solo envío',
+      removeAddress: 'Eliminar esta dirección',
+      stepMoveLogins: 'Cambiar el correo de acceso en {names}',
+      lockedOut: 'Si no, los restablecimientos de contraseña y los códigos de seguridad se pierden.',
+      stepRedirect: 'Redirigir {address} a otro sitio o eliminarla',
+      stepDeleteAddress: 'Eliminar {address}',
+      stepMoveAddress: 'Mover {address} a otro proveedor o eliminarla',
+      moveLoginsFirst: 'Antes cambia el acceso en {names}.',
+      filtersGo: function (v) { return v.n === 1 ? 'Su filtro se pierde con ella.' : 'Sus ' + v.n + ' filtros se pierden con ella.'; },
       st_active: 'activo', st_pending: 'pendiente', st_removed: 'eliminado', st_revoked: 'revocado',
       st_expired: 'caducado', st_deleted: 'eliminado', st_waiting: 'en espera', st_resolved: 'resuelto', st_open: 'abierto', st_done: 'hecho', st_dropped: 'descartado'
     }
@@ -1182,7 +1325,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
   function keyOf(header) { return header.toLowerCase().replace(/[^a-z0-9]/g, ''); }
   function idOf(text) { var m = ID.exec(text || ''); return m ? m[0] : ''; }
   function idsOf(text) { return (text || '').match(IDS) || []; }
-  function nameAfterId(text) { return (text || '').replace(/^\s*[APCKWSB]-\d+\s*/, '').trim(); }
+  function nameAfterId(text) { return (text || '').replace(/^\s*[APCKWSBM]-\d+\s*/, '').trim(); }
   function numOf(id) { return parseInt(id.slice(2), 10) || 0; }
   function isRemoved(status) { return /^(removed|revoked|expired|deleted)/i.test(status || ''); }
 
@@ -1233,6 +1376,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
   function sectionOf(heading) {
     var t = heading.toLowerCase();
+    if (/\bmail|mailbox/.test(t)) return 'mail';
     if (/backlog|later/.test(t)) return 'backlog';
     if (/project/.test(t)) return 'projects';
     if (/server|self-host|vps/.test(t)) return 'servers';
@@ -1246,7 +1390,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
   function parseInventory(md) {
     var lines = md.replace(/\r\n?/g, '\n').split('\n');
-    var out = { title: '', updated: '', accounts: [], keys: [], connections: [], projects: [], servers: [], waiting: [], openItems: [], backlog: [] };
+    var out = { title: '', updated: '', accounts: [], keys: [], connections: [], projects: [], servers: [], waiting: [], openItems: [], backlog: [], mail: [] };
     var section = '', project = null, server = null, header = null, m;
 
     lines.forEach(function (rawLine) {
@@ -1329,6 +1473,20 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
             status: status || 'active',
             removed: isRemoved(status),
             broad: /\ball\b|write|admin|full access/i.test(scope)
+          });
+        } else if (section === 'mail' && idOf(row.id)) {
+          out.mail.push({
+            id: idOf(row.id),
+            name: (row.address || row.email || row.name || '').replace(/`/g, ''),
+            type: row.type || row.kind || '',
+            account: idOf(row.hostedat || row.account || row.provider),
+            hostedAt: row.hostedat || row.account || row.provider || '',
+            forwards: row.forwardsto || row.forwardto || row.forwards || '',
+            filters: row.filters || row.rules || row.filtersrules || '',
+            usedIn: row.usedin || row.project || '',
+            since: row.since || '',
+            status: status || 'active',
+            removed: isRemoved(status)
           });
         } else if (section === 'backlog' && idOf(row.id)) {
           out.backlog.push({
@@ -1415,6 +1573,17 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     });
     out.accounts.forEach(function (a) { out.byId[a.id] = { kind: 'A', data: a }; });
     out.connections.forEach(function (c) { out.byId[c.id] = { kind: 'C', data: c }; });
+    out.mail.forEach(function (m) {
+      out.byId[m.id] = { kind: 'M', data: m };
+      m.projects = idsOf(m.usedIn).filter(function (id) { return id.charAt(0) === 'P' && out.byId[id]; });
+      m.filterList = (m.filters || '').split(/\s*;\s*/).filter(Boolean);
+      // Where mail goes on to: other entries by ID, anything else is an outside address.
+      m.targets = (m.forwards || '').split(/\s*,\s*/).filter(Boolean).map(function (part) {
+        var id = idOf(part);
+        return id ? { id: id, text: part } : { id: '', text: part.replace(/`/g, '') };
+      });
+      m.sendOnly = /send/i.test(m.type);
+    });
 
     // A server sits in the account it is rented from; its apps are what projects actually reach.
     out.servers.forEach(function (s) {
@@ -1441,7 +1610,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     out.keys.concat(out.waiting).forEach(function (x) { if (out.byId[x.account]) out.owner[x.id] = x.account; });
 
     var sortById = function (x, y) { return numOf(x.id) - numOf(y.id); };
-    ['projects', 'accounts', 'servers', 'keys', 'connections', 'waiting'].forEach(function (k) { out[k].sort(sortById); });
+    ['projects', 'accounts', 'servers', 'keys', 'connections', 'waiting', 'mail'].forEach(function (k) { out[k].sort(sortById); });
     out.projects.forEach(function (p, i) { p.color = PROJECT_COLORS[i % PROJECT_COLORS.length]; });
 
     out.uses = [];
@@ -1509,7 +1678,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
   }
   function human(text) {
     if (!inv) return text;
-    return text.replace(/\b([APCKWSB]-\d+)\b( ?)/g, function (match, id, space, offset, whole) {
+    return text.replace(/\b([APCKWSBM]-\d+)\b( ?)/g, function (match, id, space, offset, whole) {
       var name = displayName(id);
       if (!name) return match;
       var rest = whole.slice(offset + match.length).replace(/^`/, '');
@@ -1634,6 +1803,10 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     inv.keys.forEach(function (k) {
       var due = !k.removed && dueText(k.expires, 'expires');
       if (due) items.push({ ref: refOf(k.id), title: t('keyTitle', { account: nameOf(k.account), name: k.name }), note: due });
+    });
+    inv.mail.forEach(function (m) {
+      var out = !m.removed && outsideTargets(m);
+      if (out && out.length) items.push({ ref: m.id, title: m.name, note: t('forwardsOutside', { list: out.join(', ') }) });
     });
     inv.accounts.forEach(function (a) {
       if (a.removed) return;
@@ -2008,6 +2181,11 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     (drawn.trees || []).forEach(function (tr) {
       tr.el.classList.toggle('is-hot', !!hot[tr.server] && !!hot[tr.account]);
     });
+    // An address has no node; it lights up where it is hosted and every account that signs in with it.
+    if (entry && entry.kind === 'M') {
+      if (entry.data.account) hot[entry.data.account] = true;
+      loginsFor(entry.data).forEach(function (a) { hot[a.id] = true; });
+    }
     canvas.classList.toggle('is-focusing', !!id);
     canvas.querySelectorAll('.node').forEach(function (node) {
       var nodeId = node.getAttribute('data-select');
@@ -2200,8 +2378,13 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
   function teardownProject(p) {
     var pid = p.id, steps = [], listed = {}, closing = [];
     var uses = inv.uses.filter(function (u) { return u.project === pid && !u.removed; });
+    var hostsOtherMail = function (accountId) {
+      return inv.mail.some(function (m) { return !m.removed && m.account === accountId && !(m.projects.length === 1 && m.projects[0] === pid); });
+    };
     uses.forEach(function (u) {
-      if (!projectsUsing(u.account).filter(function (x) { return x !== pid; }).length) closing.push(inv.byId[u.account].data);
+      if (!projectsUsing(u.account).filter(function (x) { return x !== pid; }).length && !hostsOtherMail(u.account)) {
+        closing.push(inv.byId[u.account].data);
+      }
     });
     // Apps this project runs on servers, and servers nothing else needs once they are gone.
     var appSteps = [], dropping = [], dnsHosts = [];
@@ -2274,11 +2457,22 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
           resourcesOf(o.row.resources).forEach(function (r) { shared[resKey(r)] = true; });
         }
       });
-      var own = resourcesOf(u.row.resources).filter(function (r) { return !shared[resKey(r)]; });
+      // Addresses (M-) get steps of their own.
+      var own = resourcesOf(u.row.resources).filter(function (r) { return !shared[resKey(r)] && !/\bM-\d+/.test(r); });
       if (own.length) {
+        var others = projectsUsing(u.account).filter(function (x) { return x !== pid; });
         steps.push({ title: t('stepDeleteIn', { account: nameOf(u.account), items: own.join('; ') }),
-          note: t('keepAccount', { names: names(projectsUsing(u.account).filter(function (x) { return x !== pid; })) }) });
+          note: others.length ? t('keepAccount', { names: names(others) }) : '' });
       }
+    });
+
+    // Mail addresses that exist only for this project.
+    // Addresses that exist only for this project. At a provider that is closed anyway they go with the
+    // account, unless some account still signs in with them.
+    inv.mail.forEach(function (m) {
+      if (m.removed || m.projects.indexOf(pid) < 0 || m.projects.length !== 1) return;
+      if (!isClosing(m.account)) steps.push(mailStep(m));
+      else if (activeLogins(m).some(function (a) { return a.id !== m.account; })) steps.push(mailStep(m, 'stepMoveAddress', m.account));
     });
 
     // 5. Domain and the hostnames of deleted apps.
@@ -2310,6 +2504,7 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     if (users.length) {
       steps.push({ title: t('stepReplace', { account: a.name, names: names(users) }), note: t('breaksNote'), warn: true });
     }
+    mailHostedBy(a.id).forEach(function (m) { if (!m.removed) steps.push(mailStep(m, 'stepMoveAddress', a.id)); });
     var servers = serversOf(a.id).filter(function (s) { return !s.removed; });
     var mine = function (id) { return id === a.id || servers.some(function (s) { return s.id === id; }); };
     inv.connections.forEach(function (c) {
@@ -2352,6 +2547,30 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     return { steps: steps, intro: closes ? savings([a]) : '', name: s.name };
   }
 
+  function mailWhere(m) { return m.account && inv.byId[m.account] ? t('inAccount', { account: nameOf(m.account) }) : ''; }
+  function activeLogins(m) { return loginsFor(m).filter(function (a) { return !a.removed; }); }
+  // skip: an account that is going away anyway, so its own login does not need changing.
+  function mailStep(m, key, skip) {
+    var logins = activeLogins(m).filter(function (a) { return a.id !== skip; });
+    return { title: t(key || 'stepDeleteAddress', { address: '`' + m.name + '`' }), where: mailWhere(m),
+      note: logins.length ? t('moveLoginsFirst', { names: logins.map(function (a) { return accountTitle(a.id); }).join(', ') })
+        : m.filterList.length ? t('filtersGo', { n: m.filterList.length }) : '',
+      warn: logins.length > 0 };
+  }
+  function teardownMail(m) {
+    var steps = [], logins = activeLogins(m);
+    if (logins.length) {
+      steps.push({ title: t('stepMoveLogins', { names: logins.map(function (a) { return accountTitle(a.id); }).join(', ') }),
+        note: t('lockedOut'), warn: true });
+    }
+    forwardedFrom(m).forEach(function (x) {
+      if (!x.removed) steps.push({ title: t('stepRedirect', { address: '`' + x.name + '`' }), where: mailWhere(x) });
+    });
+    steps.push({ title: t('stepDeleteAddress', { address: '`' + m.name + '`' }), where: mailWhere(m),
+      note: m.filterList.length ? t('filtersGo', { n: m.filterList.length }) : '' });
+    return { steps: steps, intro: '', name: m.name };
+  }
+
   function teardownBlock(title, plan) {
     var ol = h('ol', { class: 'steps' });
     plan.steps.forEach(function (s) {
@@ -2369,6 +2588,25 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
 
   // --- Panel views ---------------------------------------------------------
 
+  // A section of the side panel that opens on demand. Whether it is open is remembered per kind
+  // of entry, so moving from one project to the next keeps the same sections open.
+  function group(panel, key, title, items, openByDefault) {
+    if (!items || (items.length === 0)) return;
+    var body = items.nodeType ? items : h('ul', { class: 'rows' });
+    if (!items.nodeType) items.forEach(function (item) { body.append(item); });
+    var open = state.groups.hasOwnProperty(key) ? state.groups[key] : !!openByDefault;
+    var el = h('details', { class: 'group', open: open ? '' : null },
+      h('summary', null, h('span', { class: 'g-title' }, title),
+        items.nodeType ? null : h('span', { class: 'g-count' }, String(items.length))),
+      body);
+    el.addEventListener('toggle', function () { state.groups[key] = el.open; });
+    panel.append(el);
+  }
+  // Facts that are rarely needed sit in a closed "Details" section.
+  function detailsGroup(panel, key, dl) {
+    if (dl.childNodes.length) group(panel, key, t('hDetails'), dl, false);
+  }
+
   function renderPanel() {
     var panel = $('#panel');
     panel.textContent = '';
@@ -2385,79 +2623,84 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       panel.append(panelHead(d.name, [d.login, d.removed ? '' : costLabel(d, false)].filter(Boolean).join(' · '), null,
         d.removed ? t('chipRemoved') : d.pending ? t('chipPending') : '', d.removed));
       waitingOf(d.id).forEach(function (w) { panel.append(waitingCallout(w)); });
-      panel.append(dl);
-      fact(dl, t('fStatus'), d.removed ? statusText(d.status) : '');
-      fact(dl, t('fRenews'), d.renews);
-      fact(dl, t('fLogin'), d.secret);
-      fact(dl, t('fTerms'), d.terms);
-
-      section(panel, t('hUsedIn'), inv.uses.filter(function (u) {
+      group(panel, 'A:used', t('hUsedIn'), inv.uses.filter(function (u) {
         return u.account === d.id && (state.showPast || !u.removed || d.removed);
       }).map(function (u) {
         var r = u.row || {};
         return row({ ref: u.project, dot: inv.byId[u.project].data.color, title: nameOf(u.project), note: r.purpose || viaText(u),
           lines: [['', r.resources], ['', r.removed ? statusText(r.status) : '']] });
-      }));
-      section(panel, t('hServers'), serversOf(d.id).filter(function (s) { return state.showPast || !s.removed || d.removed; })
+      }), true);
+      group(panel, 'A:mail', t('hAddresses'), mailHostedBy(d.id).map(function (m) { return mailRow(m); }));
+      group(panel, 'A:servers', t('hServers'), serversOf(d.id).filter(function (s) { return state.showPast || !s.removed || d.removed; })
         .map(function (s) {
           return row({ ref: s.id, title: s.name, note: [panelName(s), s.address].filter(Boolean).join(', '),
-            lines: [['', shownApps(s).map(function (app) { return hostOf(app.url) || app.name; }).join(', ')],
-              ['', s.removed ? statusText(s.status) : '']] });
+            lines: [['', s.removed ? statusText(s.status) : '']] });
         }));
-      section(panel, t('hKeys'), keysOf(d.id).map(function (k) { return keyRow(k, false); }));
-      section(panel, t('hConnections'), connRows(connsOf));
+      group(panel, 'A:keys', t('hKeys'), keysOf(d.id).map(function (k) { return keyRow(k, false); }));
+      group(panel, 'A:conns', t('hConnections'), connRows(connsOf));
       if (state.showPast) {
-        section(panel, t('hEarlier'), inv.waiting.filter(function (w) { return w.account === d.id && w.resolved; })
+        group(panel, 'A:earlier', t('hEarlier'), inv.waiting.filter(function (w) { return w.account === d.id && w.resolved; })
           .map(function (w) { return row({ title: w.what, lines: [['', statusText(w.status)]] }); }));
       }
+      var box = mailOfLogin(d);
+      fact(dl, t('fStatus'), d.removed ? statusText(d.status) : '');
+      fact(dl, t('fLoginMail'), box ? linkTo(box.id) : '');
+      fact(dl, t('fRenews'), d.renews);
+      fact(dl, t('fLogin'), d.secret);
+      fact(dl, t('fTerms'), d.terms);
+      detailsGroup(panel, 'A:details', dl);
       if (!d.removed) panel.append(teardownBlock(t('removeAccount'), teardownAccount(d)));
     } else if (entry.kind === 'P') {
       panel.append(panelHead(d.name, metaValue(d, 'domain'), d.color));
       inv.waiting.forEach(function (w) {
         if (!w.resolved && idsOf(w.blocks).indexOf(d.id) > -1) panel.append(waitingCallout(w));
       });
-      panel.append(dl);
-      d.meta.forEach(function (m) { if (m.key.toLowerCase() !== 'domain') fact(dl, m.key, m.value); });
-      section(panel, t('kBacklog'), inv.backlog.filter(function (b) {
+      group(panel, 'P:backlog', t('kBacklog'), inv.backlog.filter(function (b) {
         return b.project === d.id && (state.showPast || !b.done);
-      }).sort(byAdded).map(backlogRow));
-
-      section(panel, t('hAccounts'), inv.uses.filter(function (u) {
+      }).sort(byAdded).map(backlogRow), true);
+      group(panel, 'P:accounts', t('hAccounts'), inv.uses.filter(function (u) {
         return u.project === d.id && (state.showPast || !u.removed);
       }).map(function (u) {
         var r = u.row || {};
         return row({ ref: u.account, title: accountTitle(u.account), note: r.purpose || viaText(u),
-          lines: [['', r.resources], ['', u.removed ? statusText(r.status || 'removed') : '']] });
-      }));
-      section(panel, t('hRunsOn'), inv.hosts.filter(function (x) {
+          lines: [['', u.removed ? statusText(r.status || 'removed') : '']] });
+      }), true);
+      group(panel, 'P:runs', t('hRunsOn'), inv.hosts.filter(function (x) {
         return x.project === d.id && (state.showPast || !x.removed);
       }).map(function (x) {
         return row({ ref: x.server, title: hostOf(x.app.url) || x.app.name, note: hostOf(x.app.url) ? x.app.name : t('internalApp'),
-          lines: [['', nameOf(x.server)], ['', x.app.runs], ['', x.removed ? statusText(x.app.status) : '']] });
+          lines: [['', nameOf(x.server)], ['', x.removed ? statusText(x.app.status) : '']] });
       }));
-      section(panel, t('hKeys'), inv.keys.filter(function (k) {
+      group(panel, 'P:mail', t('hAddresses'), inv.mail.filter(function (m) {
+        return m.projects.indexOf(d.id) > -1 && (state.showPast || !m.removed);
+      }).map(function (m) { return mailRow(m); }));
+      group(panel, 'P:keys', t('hKeys'), inv.keys.filter(function (k) {
         return idsOf(k.usedIn).indexOf(d.id) > -1 && (state.showPast || !k.removed);
       }).map(function (k) { return keyRow(k, true); }));
-      section(panel, t('hConnections'), connRows(connsOf));
+      group(panel, 'P:conns', t('hConnections'), connRows(connsOf));
+      d.meta.forEach(function (m) { if (m.key.toLowerCase() !== 'domain') fact(dl, m.key, m.value); });
+      detailsGroup(panel, 'P:details', dl);
       var plan = teardownProject(d);
       if (plan.steps.length) panel.append(teardownBlock(t('removeProject'), plan));
     } else if (entry.kind === 'S') {
       panel.append(panelHead(d.name,
         [d.account && inv.byId[d.account] ? t('serverAt', { account: nameOf(d.account) }) : '', d.address].filter(Boolean).join(' · '),
         null, d.removed ? t('chipRemoved') : '', d.removed));
-      panel.append(dl);
+      group(panel, 'S:apps', t('hApps'), shownApps(d).map(function (app) {
+        var first = app.projects[0] && inv.byId[app.projects[0]];
+        return row({ ref: first ? app.projects[0] : '', dot: first ? first.data.color : '',
+          title: hostOf(app.url) || app.name, note: hostOf(app.url) ? app.name : t('internalApp'),
+          lines: [['', app.projects.length ? names(app.projects) : ''], ['', app.removed ? statusText(app.status) : '']] });
+      }), true);
+      group(panel, 'S:conns', t('hConnections'), connRows(connsOf));
       fact(dl, t('fStatus'), d.removed ? statusText(d.status) : '');
       d.meta.forEach(function (m) {
         if (!/^(account|provider|hosted at|address|ip|host|status)$/i.test(m.key)) fact(dl, m.key, m.value);
       });
-      section(panel, t('hApps'), shownApps(d).map(function (app) {
-        var first = app.projects[0] && inv.byId[app.projects[0]];
-        return row({ ref: first ? app.projects[0] : '', dot: first ? first.data.color : '',
-          title: hostOf(app.url) || app.name, note: hostOf(app.url) ? app.name : t('internalApp'),
-          lines: [['', app.runs], ['', app.projects.length ? names(app.projects) : ''], ['', app.removed ? statusText(app.status) : '']] });
-      }));
-      section(panel, t('hConnections'), connRows(connsOf));
+      detailsGroup(panel, 'S:details', dl);
       if (!d.removed) panel.append(teardownBlock(t('removeServer'), teardownServer(d)));
+    } else if (entry.kind === 'M') {
+      renderMail(panel, d, dl);
     } else {
       panel.append(panelHead(connTitle(d), d.type, null,
         d.removed ? t('chipRemoved') : d.broad ? t('chipBroad') : '', d.removed), dl);
@@ -2470,17 +2713,101 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
     }
   }
 
+  // --- Mail ------------------------------------------------------------------
+
+  function mailKind(m) {
+    if (m.sendOnly) return t('mSending');
+    if (/catch/i.test(m.type)) return t('mCatchAll');
+    if (/alias|forward/i.test(m.type)) return t('mAlias');
+    if (/mailbox|inbox|postfach/i.test(m.type)) return t('mMailbox');
+    return m.type;
+  }
+  function mailHostedBy(accountId) {
+    return inv.mail.filter(function (m) { return m.account === accountId && (state.showPast || !m.removed); });
+  }
+  function addressPattern(address) {
+    return new RegExp('(^|[^\\w.+-])' + address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])', 'i');
+  }
+  // Accounts that sign in with this address. Losing the mailbox locks you out of them.
+  function loginsFor(m) {
+    if (!m.name || m.sendOnly) return [];
+    var re = addressPattern(m.name);
+    return inv.accounts.filter(function (a) { return (state.showPast || !a.removed || m.removed) && re.test(a.login || ''); });
+  }
+  function mailOfLogin(a) {
+    return inv.mail.filter(function (m) { return !m.sendOnly && m.name && addressPattern(m.name).test(a.login || ''); })[0] || null;
+  }
+  function mailByAddress(text) {
+    var addr = (text || '').replace(/`/g, '').trim().toLowerCase();
+    return inv.mail.filter(function (m) { return m.name.toLowerCase() === addr; })[0] || null;
+  }
+  function targetOf(target) {
+    return target.id && inv.byId[target.id] ? inv.byId[target.id].data : mailByAddress(target.text);
+  }
+  function outsideTargets(m) {
+    return m.targets.filter(function (x) { return !targetOf(x); }).map(function (x) { return x.text; });
+  }
+  function forwardedFrom(m) {
+    return inv.mail.filter(function (x) {
+      return x !== m && (state.showPast || !x.removed) && x.targets.some(function (y) { return targetOf(y) === m; });
+    });
+  }
+  function forwardCount(list) {
+    return list.reduce(function (n, m) { return n + m.targets.length; }, 0);
+  }
+  function filterCount(list) {
+    return list.reduce(function (n, m) { return n + m.filterList.length; }, 0);
+  }
+  // One address in a list: what it is, and the one thing that matters most about it.
+  function mailRow(m) {
+    var logins = loginsFor(m).filter(function (a) { return !a.removed; }).length;
+    var line = m.removed ? statusText(m.status)
+      : m.targets.length ? '→ ' + m.targets.map(function (x) { var e = targetOf(x); return e ? e.name : x.text; }).join(', ')
+      : [logins ? t('loginFor', { n: logins }) : '', m.filterList.length ? t('nFilters', { n: m.filterList.length }) : ''].filter(Boolean).join(' · ')
+        || names(m.projects);
+    return row({ ref: m.id, title: m.name, note: mailKind(m),
+      lines: [['', line], ['', outsideTargets(m).length && !m.removed ? t('leavesYou') : '', true]] });
+  }
+
+  function renderMail(panel, m, dl) {
+    var host = m.account && inv.byId[m.account] ? nameOf(m.account) : m.hostedAt;
+    panel.append(panelHead(m.name, [mailKind(m), host ? t('atHost', { host: host }) : ''].filter(Boolean).join(' '), null,
+      m.removed ? t('chipRemoved') : '', m.removed));
+    var logins = loginsFor(m);
+    group(panel, 'M:logins', t('hLoginFor'), logins.map(function (a) {
+      return row({ ref: a.id, title: accountTitle(a.id), note: a.removed ? t('removed') : '' });
+    }), true);
+    group(panel, 'M:forwards', t('hForwardsTo'), m.targets.map(function (x) {
+      var e = targetOf(x);
+      return e ? row({ ref: e.id, title: e.name, note: mailKind(e) })
+        : row({ title: x.text, lines: [['', t('outside'), true]] });
+    }), true);
+    group(panel, 'M:from', t('hReceivesFrom'), forwardedFrom(m).map(function (x) {
+      return row({ ref: x.id, title: x.name, note: mailKind(x) });
+    }));
+    group(panel, 'M:filters', t('hFilters'), m.filterList.map(function (f) { return row({ title: f }); }), true);
+    group(panel, 'M:projects', t('hUsedIn'), m.projects.map(function (pid) {
+      return row({ ref: pid, dot: inv.byId[pid].data.color, title: nameOf(pid) });
+    }));
+    fact(dl, t('fStatus'), m.removed ? statusText(m.status) : '');
+    fact(dl, t('fType'), m.type);
+    fact(dl, t('fHostedAt'), m.account && inv.byId[m.account] ? linkTo(m.account) : m.hostedAt);
+    fact(dl, t('fSince'), m.since);
+    detailsGroup(panel, 'M:details', dl);
+    if (!m.removed) panel.append(teardownBlock(t('removeAddress'), teardownMail(m)));
+  }
+
   function renderOverview(panel) {
     panel.append(h('h2', null, t('overview')), h('p', { class: 'lead' }, t('overviewLead')));
     var look = worthALook();
     if (look.length) {
-      section(panel, t('hLook'), look.map(function (item) {
+      group(panel, 'O:look', t('hLook'), look.map(function (item) {
         return row({ ref: item.ref, title: item.title, lines: [['', item.note, true]] });
-      }));
+      }), true);
     } else {
       panel.append(h('h3', null, t('hLook')), h('p', { class: 'none' }, t('nothingOpen')));
     }
-    section(panel, t('hAccess'), connRows(inv.connections.filter(function (c) {
+    group(panel, 'O:access', t('hAccess'), connRows(inv.connections.filter(function (c) {
       return state.showPast || !c.removed;
     })));
   }
@@ -2579,6 +2906,13 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
             ['', shownApps(x).map(function (app) { return hostOf(app.url) || app.name; }).join(', ')]] });
       }));
     }
+    if (view === 'mail') {
+      head(t('kMail'), t('mailLead'));
+      var addresses = inv.mail.filter(function (m) { return state.showPast || !m.removed; });
+      section(panel, t('hMailboxes'), addresses.filter(function (m) { return !m.sendOnly && !m.targets.length; }).map(mailRow));
+      section(panel, t('hForwarding'), addresses.filter(function (m) { return !m.sendOnly && m.targets.length; }).map(mailRow));
+      section(panel, t('hSending'), addresses.filter(function (m) { return m.sendOnly; }).map(mailRow));
+    }
     if (view === 'backlog') {
       head(t('kBacklog'), t('backlogLead'));
       var items = inv.backlog.filter(function (b) { return state.showPast || !b.done; });
@@ -2622,6 +2956,11 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       servers.forEach(function (x) { apps += x.apps.filter(function (app) { return !app.removed; }).length; });
       tile('servers', String(servers.length), t('nApps', { n: apps }));
     }
+    var mail = inv.mail.filter(function (m) { return !m.removed; });
+    if (mail.length) {
+      var fw = forwardCount(mail), fl = filterCount(mail);
+      tile('mail', String(mail.length), [fw ? t('nForwards', { n: fw }) : '', fl ? t('nFilters', { n: fl }) : ''].filter(Boolean).join(', '));
+    }
     var open = inv.backlog.filter(function (b) { return !b.done; }).sort(byAdded);
     var latest = open.length ? open[0].topic.replace(/`/g, '') : '';
     tile('backlog', String(open.length), latest && t('latestTopic', { topic: latest.length > 40 ? latest.slice(0, 38) + '…' : latest }));
@@ -2642,7 +2981,8 @@ body.is-dragging .summary, body.is-dragging .panel { border-color: var(--accent)
       inv.uses.some(function (u) { return u.removed; }) ||
       inv.servers.some(function (x) { return x.removed || x.apps.some(function (app) { return app.removed; }); }) ||
       inv.waiting.some(function (w) { return w.resolved; }) ||
-      inv.backlog.some(function (b) { return b.done; });
+      inv.backlog.some(function (b) { return b.done; }) ||
+      inv.mail.some(function (m) { return m.removed; });
 
     // The file's own title, unless it is the standard English one.
     $('#title').textContent = inv.title && !/^account (&|and) api inventory$/i.test(inv.title) ? inv.title : t('appTitle');

@@ -6,7 +6,7 @@
 >
 > Example data for illustration. Projects, logins, IDs, dates and prices are made up.
 
-**Recurring cost (known):** $19.01/month ≈ €16.34/month · usage-based: A-02 (~$5/month ≈ €4.30/month), A-05 · unknown: A-04
+**Recurring cost (known):** $24.01/month ≈ €20.64/month · usage-based: A-02 (~$5/month ≈ €4.30/month), A-05 · unknown: A-04
 
 ## Accounts
 
@@ -22,6 +22,7 @@
 | A-08 | Mailgun | dev@example.com | P-02 acme-blog | – | $15/month ≈ €12.90/month (Basic) | – | unknown | Password manager: "Mailgun" | removed (2026-09-30) |
 | A-09 | ElevenLabs | dev@example.com | P-02 acme-blog | – | $5/month ≈ €4.30/month (Starter) | – | [Terms](https://elevenlabs.io/terms-of-use) | Password manager: "ElevenLabs" | active |
 | A-10 | Hetzner | dev@example.com | P-01 acme-shop, P-02 acme-blog | C-06 | €4.59/month ≈ $5.34/month (CX22) | – | [Terms](https://www.hetzner.com/legal/terms-and-conditions/) | Password manager: "Hetzner" | active |
+| A-11 | Fastmail | dev@example.com | P-01 acme-shop | – | $5/month ≈ €4.30/month (Individual) | – | unknown | Password manager: "Fastmail" | active |
 
 ## Keys & tokens
 
@@ -58,6 +59,7 @@ Repo: `~/dev/acme-shop`, `~/dev/acme-shop-api` · Domain: `shop.example.com` · 
 | A-06 Cloudflare | DNS | zone `example.com` | DNS edit | – | 2026-03-01 | active |
 | A-07 Sentry | Error tracking | project `acme-shop` | send events | `SENTRY_DSN` | 2026-05-20 | active |
 | A-10 Hetzner | API, database and monitoring | server S-01 hetzner-1 | – | `DATABASE_URL` (set in Coolify) | 2026-08-01 | active |
+| A-11 Fastmail | Shop addresses for customers | M-02 `hello@example.com`; M-03 `orders@example.com` | – | – | 2026-04-10 | active |
 
 ### P-02 acme-blog
 Repo: `~/dev/acme-blog` · Domain: `blog.example.com` · Hosting: A-03 Render
@@ -85,6 +87,16 @@ Account: A-10 Hetzner · Plan: CX22 (2 vCPU, 4 GB RAM), Falkenstein · Address: 
 | Uptime Kuma | `status.example.com` | Monitoring of shop, API and blog | P-01 acme-shop, P-02 acme-blog | 2026-08-05 | active |
 | Plausible | `stats.example.com` | Website analytics | P-02 acme-blog | 2026-09-12 | active |
 
+## Mail
+
+| ID | Address | Type | Hosted at | Forwards to | Filters | Used in | Since | Status |
+|---|---|---|---|---|---|---|---|---|
+| M-01 | `dev@example.com` | mailbox | A-11 Fastmail | – | from `stripe.com` → folder "Billing"; from `sentry.io` → folder "Alerts"; to `orders@example.com` → folder "Orders" | – | 2026-03-01 | active |
+| M-02 | `hello@example.com` | alias | A-11 Fastmail | M-01 dev@example.com | – | P-01 acme-shop | 2026-04-10 | active |
+| M-03 | `orders@example.com` | alias | A-11 Fastmail | M-01 dev@example.com, `octo@example.net` | – | P-01 acme-shop | 2026-04-10 | active |
+| M-04 | `noreply@mail.example.com` | sending only | A-04 Resend | – | – | P-02 acme-blog | 2026-10-01 | active |
+| M-05 | `contact@mg.example.com` | alias | A-08 Mailgun | M-01 dev@example.com | – | P-02 acme-blog | 2026-06-01 | removed (2026-09-30) |
+
 ## Waiting on
 
 | ID | Account | Waiting for | Since | Follow up | Blocks | Status |
@@ -106,4 +118,5 @@ Account: A-10 Hetzner · Plan: CX22 (2 vCPU, 4 GB RAM), Falkenstein · Address: 
 - [ ] A-02 OpenAI: add terms link and confirm the monthly spend
 - [ ] A-04 Resend: clarify cost and terms link
 - [ ] A-05 Stripe: find out the monthly fees
+- [ ] A-11 Fastmail: add terms link
 - [ ] C-04 Sentry → GitHub: has access to all repositories with write permission, check whether it can be limited to `acme-shop`

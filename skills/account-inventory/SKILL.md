@@ -1,11 +1,11 @@
 ---
 name: account-inventory
-description: Maintains a central inventory file (ACCOUNTS.md) of every external account, API and service across the user's projects - purpose, cost, keys and tokens, resources chosen inside a service (voices, models, price IDs), apps and subdomains on servers, requests waiting on a provider and connections between services - plus a dated backlog of what the user put off for later, never storing secrets. Use it proactively during any coding work whenever an external service, API, SDK, key or token, credential env variable, hosting, domain, database, OAuth app, webhook or service connection is added, changed or removed; when the user signs up for, connects or cancels a service, creates a token or waits on a provider; and when the user postpones a feature or task ("backups later", "I'll do that another time"), even if they never mention the inventory. Also use it to scan a project, answer what is paid for, what has access to what or what is still open, and show the inventory as a diagram.
+description: Maintains a central inventory file (ACCOUNTS.md) of every external account, API and service across the user's projects - purpose, cost, keys and tokens, resources chosen inside a service (voices, models, price IDs), apps and subdomains on servers, email addresses with their forwarding and filters, provider requests and connections between services - plus a dated backlog of what the user put off, never storing secrets. Use it proactively during any coding work whenever an external service, API, SDK, key or token, credential env variable, hosting, domain, database, OAuth app, webhook, mail address, alias, forwarding or mail filter, or service connection is added, changed or removed; when the user signs up for, connects or cancels a service or waits on a provider; and when the user postpones a task ("backups later"), even if they never mention the inventory. Also use it to answer what is paid for, what has access to what or what is still open, and to show the inventory as a diagram.
 ---
 
 # Account inventory
 
-Keep one Markdown file that answers, at any time: **which accounts exist, which projects use them, which keys and tokens were issued, what was configured inside each service, what they cost, what is still pending with a provider, which services are connected to each other, and what the user put off for later.**
+Keep one Markdown file that answers, at any time: **which accounts exist, which projects use them, which keys and tokens were issued, what was configured inside each service, what they cost, which email addresses exist and where their mail goes, what is still pending with a provider, which services are connected to each other, and what the user put off for later.**
 
 People lose track of this quickly. Six months after a project ships, nobody remembers which email address the hosting account was registered with, which voice ID the text-to-speech calls use, what that token named "test" is for, or which third-party app still has write access to every repository. The inventory is only trustworthy if it is updated at the moment something changes, which is why this skill runs alongside normal coding work instead of waiting to be asked.
 
@@ -52,6 +52,7 @@ Update the inventory without asking for permission as soon as any of the followi
 - hosting, domain or DNS, database, storage, CDN, CI/CD
 - a server or VPS, an app deployed on it (Coolify, Dokploy, CapRover, Docker Compose) or a subdomain pointing to it
 - OAuth apps, webhooks, service accounts, bot tokens
+- an email address, alias, catch-all or sending address, a forwarding, or a filter or rule in a mailbox (see "Mail")
 - a connection between services (see "Connections")
 - the user says they signed up for, upgraded, downgraded, connected or cancelled something
 - the user is waiting for something from a provider: an approval, a verification, a quota increase, a reply from support
@@ -73,6 +74,7 @@ Every entry gets a permanent ID so references are unambiguous:
 | `C-` | Connection between two accounts, or between an account and a project | `C-01` |
 | `S-` | Server or VPS, with the apps and URLs running on it | `S-01` |
 | `W-` | Something being waited on from a provider | `W-01` |
+| `M-` | An email address: mailbox, alias, catch-all or sending address | `M-01` |
 | `B-` | A feature or task the user put off for later | `B-01` |
 
 - Two accounts at the same service (say a personal and a company GitHub account) get two different `A-` IDs.
@@ -82,7 +84,7 @@ Every entry gets a permanent ID so references are unambiguous:
 
 ## File format
 
-The file has a fixed structure because a viewer parses it (see "Show the inventory as a diagram"). Keep the section headings, column names, ID prefixes and the keywords `active`, `pending`, `removed`, `waiting`, `resolved`, `open`, `done`, `dropped`, `free`, `usage-based` and `unknown` exactly as written here, in English. Free-text cells (purpose, scope, notes) can be in the user's language, written with its own letters (ä, ö, ü, ß, é), never ASCII stand-ins such as ae, oe, ue or ss.
+The file has a fixed structure because a viewer parses it (see "Show the inventory as a diagram"). Keep the section headings, column names, ID prefixes and the keywords `active`, `pending`, `removed`, `waiting`, `resolved`, `open`, `done`, `dropped`, `mailbox`, `alias`, `catch-all`, `sending only`, `free`, `usage-based` and `unknown` exactly as written here, in English. Free-text cells (purpose, scope, notes) can be in the user's language, written with its own letters (ä, ö, ü, ß, é), never ASCII stand-ins such as ae, oe, ue or ss.
 
 ```markdown
 # Account & API inventory
@@ -128,6 +130,13 @@ Account: A-10 Hetzner · Address: `203.0.113.10` · Panel: Coolify 4 at `coolify
 | App | URL | Runs | Project | Since | Status |
 |---|---|---|---|---|---|
 | acme-shop API | `api.example.com` | Node.js backend (Docker) | P-01 acme-shop | YYYY-MM-DD | active |
+
+## Mail
+
+| ID | Address | Type | Hosted at | Forwards to | Filters | Used in | Since | Status |
+|---|---|---|---|---|---|---|---|---|
+| M-01 | `dev@example.com` | mailbox | A-11 Fastmail | – | from `stripe.com` → folder "Billing" | – | YYYY-MM-DD | active |
+| M-02 | `hello@example.com` | alias | A-11 Fastmail | M-01 dev@example.com | – | P-01 acme-shop | YYYY-MM-DD | active |
 
 ## Waiting on
 
@@ -267,6 +276,33 @@ Account: A-10 Hetzner · Plan: CX22 (2 vCPU, 4 GB RAM), Falkenstein · Address: 
 
 If a panel's CLI or API is installed and logged in, it can be read with read-only commands to list apps and domains. Otherwise the deployment files show most of it: `docker-compose.yml` (Traefik `Host(...)` labels, `SERVICE_FQDN_*` variables), a `Caddyfile`, nginx `server_name` lines. A server that cannot be identified from the work stays `unknown` in the project's Hosting, plus an open item.
 
+## Mail
+
+Email addresses hold more than they seem to. The login address of an account is where its password resets and security codes go, so a mailbox that disappears locks the user out of every account that signs in with it. Forwarding sends mail somewhere else, sometimes to an address nobody checks anymore or that belongs to someone else. Filters quietly sort or redirect invoices and alerts. Record all of it, so the user can see which mailbox the accounts depend on and where mail really ends up.
+
+One row per address:
+
+- **Address:** the full address in backticks.
+- **Type:** `mailbox` (mail is stored there), `alias` (another address delivering into a mailbox), `catch-all` (`*@example.com`) or `sending only` (an address that only sends, such as `noreply@` through Resend or SES).
+- **Hosted at:** the `A-` account that runs it (Fastmail, Google Workspace, Microsoft 365, Cloudflare Email Routing, ImprovMX, a self-hosted mail server on `S-xx`). The account gets its own row in Accounts, with its cost.
+- **Forwards to:** where mail to this address goes on to, comma-separated: `M-01 dev@example.com` for an address in the inventory, or the plain address in backticks for one outside it. `–` if it stays in the mailbox.
+- **Filters:** rules in this mailbox, separated by `;`, each as `condition → action`: `from stripe.com → folder "Billing"`, `subject "invoice" → forward to accounting@example.net`. Only the rule, never the content of any mail.
+- **Used in:** the projects the address exists for (`P-01 acme-shop` for `orders@`), or `–` for a personal mailbox.
+- **Since / Status:** as everywhere, `active` or `removed (YYYY-MM-DD)`.
+
+The address the user signs up with deserves a row of its own, even a free Gmail or Outlook address (with a `free` account for the provider): the viewer matches it against the `Account (login)` column and shows every account that depends on that mailbox.
+
+Where addresses, forwarding and filters show up:
+
+- the conversation: the user sets up an alias, a forwarding or a filter, or asks you to
+- the work: sender addresses in code (`from: "noreply@mail.example.com"`), `MAIL_FROM`, `SMTP_*` and `IMAP_*` variable names, Cloudflare Email Routing in Terraform or Wrangler config, Sieve scripts, alias files of a self-hosted mail server (`postfix-virtual.cf`, mailcow, Mailu, Stalwart)
+- DNS: the MX records of a project's domain show which provider receives its mail (`dig +short MX example.com`, read-only)
+- exports the user shares, such as a Gmail `mailFilters.xml`
+
+Never log in to a mailbox, read mail or change a rule to find out. When an address forwards to one outside the inventory, add an open item asking whether that is still wanted.
+
+When a mailbox would go away (a provider is closed, a domain expires), the teardown skill lists the accounts whose login has to change first.
+
 ## Waiting on a provider
 
 Some things are out of the user's hands: an app review, an account verification, a quota increase, approval for API access, a reply from support, a domain transfer. Record them under `Waiting on`, so they are not forgotten and so it is clear later why something was left unfinished.
@@ -304,7 +340,7 @@ Add a row only when the user postpones something, or agrees when you suggest lea
 2. Read the inventory. If the account, key, connection or waiting entry already exists, update it under its existing ID instead of adding a duplicate. An account already listed for another project just gets the new project added.
 3. Add or update the row in the project's table, including `Resources`.
 4. Update the Accounts table: all projects in `Used in`, all `C-` IDs in `Connections`, plus cost, renewal and terms.
-5. Add or update rows in Keys & tokens, Connections, Servers, Waiting on and Backlog.
+5. Add or update rows in Keys & tokens, Connections, Servers, Mail, Waiting on and Backlog.
 6. Fill in what can be found (see "Where the numbers come from"); write `unknown` and add an open item for the rest. Tick off or remove open items that are now resolved.
 7. Run `scripts/update_costs.py` if a Cost cell changed, and set `Last updated` to today's date.
 8. End the response with one short line saying what changed, for example `Inventory: added K-04 ElevenLabs API key and voice "Aria" for P-02 acme-blog.` or `Inventory: B-03 nightly backup is on the backlog of P-01 acme-shop.` Ask nothing, except for the name of a key the user has just created.
@@ -321,6 +357,6 @@ When the user wants to see or visualize the inventory, build the viewer:
 python3 scripts/build_viewer.py
 ```
 
-Run it from this skill's directory, or call it by its full path. It reads the inventory (same path rules as above, or pass a path as the first argument), writes a self-contained `ACCOUNTS.html` next to it and opens it in the browser. The page shows projects, accounts, servers with their apps and URLs, and connections as a diagram. Figures at the top (fixed cost, projects, accounts, keys and secrets, servers, backlog) each open a list, a path above the side panel shows where the user is, and every project, account and server has a removal checklist. It works offline and sends nothing anywhere.
+Run it from this skill's directory, or call it by its full path. It reads the inventory (same path rules as above, or pass a path as the first argument), writes a self-contained `ACCOUNTS.html` next to it and opens it in the browser. The page shows projects, accounts, servers with their apps and URLs, and connections as a diagram. Figures at the top (fixed cost, projects, accounts, keys and secrets, servers, email, backlog) each open a list, the side panel shows each entry in sections that open on demand with a path above them, selecting an address lights up every account that signs in with it, and every project, account, server and address has a removal checklist. It works offline and sends nothing anywhere.
 
 If Python is not available, open `assets/viewer.html` in a browser and tell the user to drop their inventory file onto the page.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find the external services, credentials and connections in existing repositories.
 
-Usage: scan_repos.py [PATH ...] [--json] [--no-github] [--depth N]
+Usage: scan_repos.py [PATH ...] [--json] [--no-github] [--no-dns] [--depth N]
 
 Each PATH is a repository or a folder that contains repositories (searched N levels deep, default 3).
 Without a PATH, the current folder is scanned.
@@ -14,6 +14,9 @@ What it reports, per repository:
   - self-hosting: hostnames from Docker Compose (Traefik labels, Coolify SERVICE_FQDN_*, VIRTUAL_HOST),
     Caddyfile and nginx server_name, compose services, and hints at the panel (Coolify, Dokploy, CapRover)
   - secrets used in GitHub Actions, webhook routes, resource identifiers (price IDs, models, voices, buckets)
+  - mail: addresses written in the code, mail routing config (Cloudflare Email Routing, Sieve filters,
+    aliases of a self-hosted mail server), mail server images, and which provider receives mail for each
+    domain (a read-only MX lookup with dig, skipped with --no-dns)
   - places that look like a hard-coded secret (file and line only, never the value)
   - with the GitHub CLI logged in: Actions secret names, deploy keys, webhook hosts, Pages domain,
     and installed GitHub Apps with the repositories they can reach (read-only API calls)
@@ -210,6 +213,21 @@ RESOURCE_PATTERNS = [
     ("Supabase project", re.compile(r"https://([a-z0-9]{20})\.supabase\.co")),
     ("Firebase project", re.compile(r"projectId\s*:\s*['\"`]([a-z0-9-]{4,})['\"`]")),
 ]
+# Mail: addresses in quotes or angle brackets, never from .env files.
+MAIL_ADDRESS = re.compile(r"['\"`<(]([A-Za-z0-9._%+-]+@" + HOSTNAME + r")['\"`>)]", re.I)
+NOT_MAIL = re.compile(r"(^git@|noreply\.github\.com|users\.noreply|sentry\.io|\.(png|jpe?g|gif|svg|webp|css|js|ts|tsx|jsx|json|md)$)", re.I)
+MAIL_SERVER_IMAGES = re.compile(r"(docker-mailserver|mailserver/|mailcow|mailu/|stalwart|poste\.io|maddy|mox|modoboa|iredmail)", re.I)
+MAIL_ROUTING = re.compile(r"\b(cloudflare_email_routing_\w+|send_email|improvmx|forwardemail|email_routing)\b", re.I)
+# MX host -> the provider that receives the mail.
+MX_PROVIDERS = [
+    ("google.com", "Google Workspace (or Gmail)"), ("googlemail.com", "Google Workspace (or Gmail)"),
+    ("outlook.com", "Microsoft 365"), ("messagingengine.com", "Fastmail"), ("mx.cloudflare.net", "Cloudflare Email Routing"),
+    ("improvmx.com", "ImprovMX"), ("forwardemail.net", "Forward Email"), ("migadu.com", "Migadu"), ("zoho.", "Zoho Mail"),
+    ("protonmail.ch", "Proton Mail"), ("mailbox.org", "mailbox.org"), ("posteo.de", "Posteo"), ("ionos.", "IONOS"),
+    ("kundenserver.de", "IONOS"), ("secureserver.net", "GoDaddy"), ("rzone.de", "Strato"), ("your-server.de", "Hetzner"),
+    ("netcup.net", "netcup"), ("icloud.com", "iCloud Mail"), ("amazonaws.com", "Amazon SES / WorkMail"),
+    ("mailgun.org", "Mailgun"), ("sendgrid.net", "SendGrid"), ("hostinger.", "Hostinger"), ("ovh.net", "OVHcloud"),
+]
 WEBHOOK_PATH = re.compile(r"['\"`](/[\w/\-.:\[\]]*webhooks?[\w/\-.:\[\]]*)['\"`]", re.I)
 
 
@@ -350,6 +368,23 @@ def project_name(repo):
     except ValueError:
         pass
     return os.path.basename(repo), ""
+
+
+def base_domain(host):
+    parts = host.lower().rstrip(".").split(".")
+    if len(parts) > 2 and parts[-2] in ("co", "com", "org", "net", "ac", "gov"):
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def mx_lookup(domain):
+    """The MX hosts of a domain and the provider they belong to, via dig (read-only DNS)."""
+    out = run(["dig", "+short", "+time=3", "+tries=1", "MX", domain], timeout=8)
+    if out is None:
+        return None
+    hosts = sorted({m.group(1).rstrip(".").lower() for m in re.finditer(r"^\d+\s+(\S+)\s*$", out, re.M)})
+    provider = next((name for key, name in MX_PROVIDERS if any(key in h for h in hosts)), "")
+    return {"domain": domain, "mx": hosts, "provider": provider or ("unknown" if hosts else "no MX record")}
 
 
 def walk_files(repo):
@@ -522,7 +557,7 @@ def github_account_info():
     return account
 
 
-def scan_repo(repo, use_github):
+def scan_repo(repo, use_github, use_dns=False):
     name, homepage = project_name(repo)
     remote_url = run(["git", "-C", repo, "remote", "get-url", "origin"], timeout=5)
     remote, slug = clean_remote(remote_url)
@@ -539,6 +574,7 @@ def scan_repo(repo, use_github):
     env = {}  # name -> set of places
     configs, workflows, resources, webhooks, secrets_found = {}, [], {}, set(), []
     hosting = {}
+    mail = {"addresses": {}, "routing": [], "rule_files": [], "aliases": [], "servers": []}
 
     for path in walk_files(repo):
         rel = os.path.relpath(path, repo)
@@ -559,6 +595,18 @@ def scan_repo(repo, use_github):
             add(CONFIG_FILES[key], f"config {rel}")
         if "webhook" in rel.lower() and os.path.splitext(base)[1] in CODE_EXT:
             webhooks.add(rel)
+        if base.endswith(".sieve") or base == ".forward":
+            rules = len(re.findall(r"^\s*(?:if|elsif)\b", read_text(path), re.M))
+            mail["rule_files"].append(f"{rel}" + (f" ({rules} rules)" if rules else ""))
+        if base.endswith((".tf", ".toml", ".json", ".jsonc", ".yml", ".yaml")) and len(mail["routing"]) < 20:
+            for m in set(MAIL_ROUTING.findall(read_text(path))):
+                mail["routing"].append(f"{m} in {rel}")
+        if base == "postfix-virtual.cf":
+            # docker-mailserver aliases: "alias@example.com target@example.com"
+            for line in read_text(path).splitlines():
+                parts = line.split()
+                if len(parts) >= 2 and "@" in parts[0] and not line.lstrip().startswith("#"):
+                    mail["aliases"].append(f"{parts[0]} → {', '.join(parts[1:])}")
         ext = os.path.splitext(base)[1]
         if ext not in CODE_EXT and base not in ("Dockerfile", "Procfile", "CNAME"):
             continue
@@ -581,6 +629,12 @@ def scan_repo(repo, use_github):
                 add("SSH server", f"workflow {rel} deploys over SSH")
         for m in WEBHOOK_PATH.finditer(text):
             webhooks.add(m.group(1))
+        if not is_workflow and base not in ("package.json", "composer.json", "package-lock.json"):
+            for m in MAIL_ADDRESS.finditer(text):
+                address = m.group(1).lower()
+                domain = address.split("@", 1)[1]
+                if not IGNORED_HOSTS.search(domain) and not NOT_MAIL.search(address) and len(mail["addresses"]) < 25:
+                    mail["addresses"].setdefault(address, rel)
         for label, pattern in RESOURCE_PATTERNS:
             for m in pattern.finditer(text):
                 value = m.group(1)
@@ -606,6 +660,19 @@ def scan_repo(repo, use_github):
             "seen_in": sorted(env[var])[:5],
         })
 
+    for svc in hosting.get("services", []):
+        if MAIL_SERVER_IMAGES.search(svc.get("image") or svc["name"]):
+            mail["servers"].append(f"compose service {svc['name']}" + (f", image {svc['image']}" if svc.get("image") else "") + f" ({svc['file']})")
+    domains = {base_domain(a.split("@", 1)[1]) for a in mail["addresses"]}
+    for rel, facts in configs.items():
+        for fact in facts:
+            if fact.startswith("domain: "):
+                domains.add(base_domain(fact[8:].strip()))
+    if homepage and urlparse(homepage).hostname:
+        domains.add(base_domain(urlparse(homepage).hostname))
+    domains = sorted(d for d in domains if d and not IGNORED_HOSTS.search(d) and not d.endswith(("github.io", "vercel.app", "netlify.app", "onrender.com", "pages.dev")))
+    mx = [x for x in (mx_lookup(d) for d in domains[:5]) if x] if use_dns and shutil.which("dig") else []
+
     result = {
         "path": repo,
         "project": name,
@@ -618,6 +685,14 @@ def scan_repo(repo, use_github):
         "webhook_routes": sorted(webhooks)[:30],
         "resources": {label: [{"value": v, "file": f} for v, f in found.items()] for label, found in resources.items()},
         "possible_hardcoded_secrets": secrets_found[:50],
+        "mail": {
+            "addresses": [{"address": a, "file": f} for a, f in sorted(mail["addresses"].items())],
+            "routing_config": sorted(set(mail["routing"])),
+            "filter_files": mail["rule_files"][:20],
+            "aliases": mail["aliases"][:40],
+            "mail_servers": mail["servers"][:10],
+            "mx": mx,
+        },
         "self_hosting": {
             "hosts": [{"host": h, "found": how} for h, how in sorted(hosting.get("hosts", {}).items())],
             "compose_services": hosting.get("services", [])[:40],
@@ -685,6 +760,21 @@ def to_markdown(reports, account):
             out.append("\n## Resource identifiers")
             for label, items in r["resources"].items():
                 out.append(f"- {label}: " + ", ".join(f"`{i['value']}` ({i['file']})" for i in items))
+        ml = r.get("mail") or {}
+        if any(ml.get(k) for k in ("addresses", "routing_config", "filter_files", "aliases", "mail_servers", "mx")):
+            out.append("\n## Mail")
+            for x in ml.get("mx", []):
+                out.append(f"- domain {x['domain']}: mail received by {x['provider']}" + (f" (MX {', '.join(x['mx'])})" if x["mx"] else ""))
+            for a in ml.get("addresses", []):
+                out.append(f"- address {a['address']} ({a['file']})")
+            for item in ml.get("aliases", []):
+                out.append(f"- alias {item}")
+            for item in ml.get("routing_config", []):
+                out.append(f"- mail routing: {item}")
+            for item in ml.get("filter_files", []):
+                out.append(f"- filter rules: {item}")
+            for item in ml.get("mail_servers", []):
+                out.append(f"- mail server: {item}")
         gh = r.get("github")
         if gh:
             out.append(f"\n## GitHub ({gh['repo']})")
@@ -711,6 +801,7 @@ def main():
     parser.add_argument("--json", action="store_true", help="print JSON instead of Markdown")
     parser.add_argument("--no-github", action="store_true", help="skip the read-only GitHub API calls")
     parser.add_argument("--depth", type=int, default=3, help="how deep to look for repositories in a folder")
+    parser.add_argument("--no-dns", action="store_true", help="skip the read-only MX lookups of the project domains")
     args = parser.parse_args()
 
     repos = []
@@ -725,7 +816,7 @@ def main():
     use_github = not args.no_github and bool(shutil.which("gh"))
     account = github_account_info() if use_github else None
     use_github = use_github and account is not None
-    reports = [scan_repo(repo, use_github) for repo in repos]
+    reports = [scan_repo(repo, use_github, not args.no_dns) for repo in repos]
 
     if args.json:
         print(json.dumps({"github_account": account, "repositories": reports}, indent=2, ensure_ascii=False))

@@ -7,7 +7,7 @@
 
 **Stop managing your accounts. Claude does it while you code.**
 
-Every account, API key, webhook, server and connection behind your projects ends up in one Markdown file and one diagram, the moment it is set up. So does everything you put off for later. Nothing to fill in, nothing to remember, and not a single secret stored.
+Every account, API key, webhook, server, email address and connection behind your projects ends up in one Markdown file and one diagram, the moment it is set up. So does everything you put off for later. Nothing to fill in, nothing to remember, and not a single secret stored.
 
 ![Projects on the left; accounts and a Coolify server with its apps and URLs on the right; arrows for who can reach what](docs/screenshot.png)
 
@@ -22,7 +22,7 @@ Five projects in, nobody knows, least of all you. account-inventory knows, becau
    ```
    Inventory: added A-05 Stripe and C-03 Stripe → P-01 acme-shop (webhook).
    ```
-3. **You look when you need it.** Say "show my account inventory" and the diagram opens. Click a project and everything it touches lights up. Click a figure at the top, like keys & secrets or the backlog, and you get the list behind it.
+3. **You look when you need it.** Say "show my account inventory" and the diagram opens. Click a project and everything it touches lights up. Click a figure at the top, like keys & secrets, email or the backlog, and you get the list behind it.
 
 Already have a pile of projects? `/account-inventory:scan-repos ~/dev` reads every repository in the folder in one go and writes the first inventory for you.
 
@@ -34,6 +34,7 @@ Already have a pile of projects? `/account-inventory:scan-repos ~/dev` reads eve
 - **Adding up subscriptions.** One monthly total in dollars or euros at the ECB rate. Plans that renew and tokens that expire in the next 30 days are flagged.
 - **Forgetting what runs on your server.** Every app and subdomain on your Coolify box, wired to the project that uses it.
 - **Overlooking an app that can write to all your repos.** Access broader than it needs is flagged in amber.
+- **Wondering where your mail goes.** Mailboxes, aliases, forwarding and filters, per address. Click your mailbox and every account that signs in with it lights up; a forward to an outside address is flagged.
 - **Losing what you put off.** Say "backups later" while you code, and it lands on a dated list for that project, until it's done.
 - **Keeping support tickets in your head.** Approvals and replies you are waiting for stay on the list until they arrive.
 - **Shipping a hard-coded key.** The scanner reports it by file and line, without printing it.
@@ -53,7 +54,7 @@ That's it. Keep coding, the inventory keeps itself.
 
 | Command | What you get |
 |---|---|
-| `/scan-repos [repo or folder]` | Records every service, env variable, hosting setup, self-hosted app and subdomain, webhook, CI secret and GitHub App it finds, plus any hard-coded keys |
+| `/scan-repos [repo or folder]` | Records every service, env variable, hosting setup, self-hosted app and subdomain, email address and mail provider, webhook, CI secret and GitHub App it finds, plus any hard-coded keys |
 | `/teardown <project, account or server>` | An ordered removal checklist; once you are done, the entries are marked removed |
 | "Show my account inventory" | Opens the diagram in your browser |
 
@@ -69,7 +70,7 @@ Shutting down one of two apps that deploy from GitHub? The checklist tells you t
 
 - **No secret ever touches the file.** Passwords, keys and tokens are never stored, not even shortened. Only their names and where they are kept.
 - **It stays on your machine.** The file lives in your home folder (`~/ACCOUNTS.md`), not in a repository. The viewer is a single offline HTML page in English, German, French or Spanish.
-- **Read-only when it looks outside.** The only network requests come from two scripts: one downloads the public ECB rate file, and the scanner reads the GitHub API through your own `gh` login.
+- **Read-only when it looks outside.** The only network requests come from two scripts: one downloads the public ECB rate file, and the scanner reads the GitHub API through your own `gh` login and looks up the public MX records of your domains. It never logs in to a mailbox or reads mail.
 
 ## Install
 
@@ -117,11 +118,12 @@ account-inventory skill to update the inventory.
 | **Connections** | which service can reach which other service or project, how, with what scope, and where to revoke it |
 | **Servers** | each VPS or own server with its provider, address and panel (Coolify, Dokploy, ...), and every app on it with its URL and the projects using it |
 | **Projects** | each account's purpose, the resources chosen in it (voice, model, price ID, bucket), env variable names |
+| **Mail** | every address with its type (mailbox, alias, catch-all, sending only), the provider hosting it, where it forwards to, its filters, and the accounts that use it as their login |
 | **Waiting on** | what a provider still has to do, since when, and what it blocks |
 | **Backlog** | features and tasks you put off for later, per project, with the date they were added |
 | **Open items** | what is still unknown, plus access that looks broader than necessary |
 
-Every entry gets a permanent ID (`A-03`, `K-01`, `C-01`, `P-02`, `S-01`, `W-01`, `B-01`) so entries can refer to each other; the viewer shows only names. Nothing is deleted: entries that go away are marked `removed` with a date. See the [example inventory](skills/account-inventory/references/example.md).
+Every entry gets a permanent ID (`A-03`, `K-01`, `C-01`, `P-02`, `S-01`, `M-01`, `W-01`, `B-01`) so entries can refer to each other; the viewer shows only names. Nothing is deleted: entries that go away are marked `removed` with a date. See the [example inventory](skills/account-inventory/references/example.md).
 
 </details>
 

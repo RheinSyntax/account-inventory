@@ -25,6 +25,11 @@
 
 ## Servers
 
+## Mail
+
+| ID | Address | Type | Hosted at | Forwards to | Filters | Used in | Since | Status |
+|---|---|---|---|---|---|---|---|---|
+
 ## Waiting on
 
 | ID | Account | Waiting for | Since | Follow up | Blocks | Status |
